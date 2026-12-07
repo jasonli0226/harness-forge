@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     report = sub.add_parser("report", help="aggregate runs into a report")
     report.add_argument("runs_dir", type=Path)
     report.add_argument("--out", type=Path)
+    report.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
     return parser
 
 
@@ -109,12 +110,44 @@ def _run(experiment: Path, dry_run: bool, tasks_dir: Path, runs_dir: Path,
     return 0
 
 
+def _report(runs_dir: Path, out: Path | None, tasks_dir: Path) -> int:
+    import json
+
+    from harness_forge.report import load_grades, render_markdown
+    from harness_forge.tasks import load_tasks
+
+    meta_path = runs_dir / "meta.json"
+    if not meta_path.is_file():
+        print(f"hforge report: no meta.json in {runs_dir}", file=sys.stderr)
+        return ERROR_EXIT
+    try:
+        meta = json.loads(meta_path.read_text())
+        grades = load_grades(runs_dir)
+        tasks = load_tasks(tasks_dir, "all", include_inactive=True)
+    except (OSError, ValueError) as exc:
+        print(f"hforge report: {exc}", file=sys.stderr)
+        return ERROR_EXIT
+    if not grades:
+        print(f"hforge report: no grade.json files under {runs_dir}", file=sys.stderr)
+        return ERROR_EXIT
+    text = render_markdown(grades, tasks, meta)
+    if out is None:
+        print(text, end="")
+    else:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text)
+        print(f"wrote {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "tasks" and args.tasks_command == "check":
         return _tasks_check(args.task, args.tasks_dir)
     if args.command == "run":
         return _run(args.experiment, args.dry_run, args.tasks_dir, args.runs_dir, args.fake_mode)
+    if args.command == "report":
+        return _report(args.runs_dir, args.out, args.tasks_dir)
     print(f"hforge {args.command}: not implemented yet", file=sys.stderr)
     return NOT_WIRED_EXIT
 
