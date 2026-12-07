@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
@@ -17,6 +16,9 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from harness_forge.models import Category
+from harness_forge.sandbox import (
+    bwrap_path, python_runtime_binds, sandbox_argv, sandbox_path_env, sandbox_python,
+)
 
 __all__ = [
     "Task", "PytestResult", "load_tasks", "materialize", "run_pytest", "check_task",
@@ -26,6 +28,9 @@ DEFAULT_TIMEOUT_S = 600
 CHECK_PYTEST_TIMEOUT_S = 120
 ACTIVE_STATUSES = ("active",)
 HIDDEN_MARKER = "hidden"
+TIMEOUT_EXIT = -1
+PYTEST_OK_EXITS = (0, 1)  # all passed / some tests failed; anything else is abnormal
+NO_RESULTS = "pytest produced no results (timeout or collection failure)"
 
 
 class Task(BaseModel):
@@ -48,8 +53,10 @@ class PytestResult:
     ran: int
     failed: int
     skipped: int
-    exit_code: int
-    junit_path: Path
+    exit_code: int  # pytest's exit code; -1 on timeout
+    # Where the junit XML was kept: the caller's `junit_path`, or None when the caller
+    # did not ask for it (the temp copy is always deleted).
+    junit_path: Path | None
 
 
 def _load_task(task_yaml: Path) -> Task:
@@ -99,24 +106,44 @@ def _parse_junit(junit_path: Path) -> tuple[int, int, int]:
 def run_pytest(
     tree: Path,
     timeout_s: int,
-    network: bool = False,  # unused until the sandbox lands (Task 5)
+    network: bool = False,
     args: Sequence[str] = (),
+    junit_path: Path | None = None,
 ) -> PytestResult:
+    """Run pytest on `tree` inside the bwrap sandbox (no network by default).
+
+    junit XML is written to a temp dir that is bound into the sandbox and always
+    removed afterwards; pass `junit_path` to keep a copy there.
+    """
+    bwrap_path()  # fail fast with a clear message when bwrap is missing
+    tree = Path(tree).absolute()
     junit_dir = Path(tempfile.mkdtemp(prefix="hforge-junit-"))
-    junit_path = junit_dir / "junit.xml"
-    cmd = [
-        sys.executable, "-m", "pytest", "-p", "no:cacheprovider",
-        f"--junitxml={junit_path}", "-q", *args,
-    ]
     try:
-        proc = subprocess.run(
-            cmd, cwd=tree, capture_output=True, text=True, timeout=timeout_s, check=False,
+        junit_tmp = junit_dir / "junit.xml"
+        inner = [
+            str(sandbox_python()), "-m", "pytest", "-p", "no:cacheprovider",
+            f"--junitxml={junit_tmp}", "-q", *args,
+        ]
+        env = {"PATH": sandbox_path_env(), "PYTHONDONTWRITEBYTECODE": "1"}
+        argv = sandbox_argv(
+            inner, tree, python_runtime_binds(), env, network, rw_binds=[junit_dir],
         )
-        exit_code = proc.returncode
-    except subprocess.TimeoutExpired:
-        exit_code = -1
-    ran, failed, skipped = _parse_junit(junit_path)
-    return PytestResult(ran, failed, skipped, exit_code, junit_path)
+        try:
+            proc = subprocess.run(
+                argv, capture_output=True, text=True, timeout=timeout_s, check=False,
+            )
+            exit_code = proc.returncode
+        except subprocess.TimeoutExpired:
+            exit_code = TIMEOUT_EXIT
+        ran, failed, skipped = _parse_junit(junit_tmp)
+        kept = None
+        if junit_path is not None and junit_tmp.is_file():
+            junit_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(junit_tmp, junit_path)
+            kept = junit_path
+        return PytestResult(ran, failed, skipped, exit_code, kept)
+    finally:
+        shutil.rmtree(junit_dir, ignore_errors=True)
 
 
 @contextmanager
@@ -150,8 +177,20 @@ def _run_in(task: Task, *, patch=None, hidden=False, args=()) -> PytestResult:
         return run_pytest(tree, timeout, args=args)
 
 
+def _abnormal(label: str, res: PytestResult) -> list[str]:
+    """A run with no results or an abnormal exit is its own problem, not a pass/fail."""
+    if res.ran == 0:
+        return [f"{label}: {NO_RESULTS}"]
+    if res.exit_code not in PYTEST_OK_EXITS:
+        return [f"{label}: pytest exited with code {res.exit_code} "
+                "(collection error or interruption)"]
+    return []
+
+
 def _check_repro_fails(task: Task) -> list[str]:
     res = _run_in(task, args=[task.repro_path])
+    if abnormal := _abnormal("repro test", res):
+        return abnormal
     if res.failed == 0:
         return [f"repro test {task.repro_path} does not fail on repo/ as-is"]
     return []
@@ -164,6 +203,8 @@ def _hidden_test_paths(task: Task) -> list[str]:
 
 def _check_hidden_fails(task: Task) -> list[str]:
     res = _run_in(task, hidden=True, args=_hidden_test_paths(task))
+    if abnormal := _abnormal("hidden tests", res):
+        return abnormal
     if res.failed == 0:
         return ["hidden tests pass without any patch (nothing planted)"]
     return []
@@ -174,6 +215,8 @@ def _check_reference(task: Task) -> list[str]:
         res = _run_in(task, patch="reference.patch", hidden=True)
     except RuntimeError as exc:
         return [f"reference patch: {exc}"]
+    if abnormal := _abnormal("reference patch", res):
+        return abnormal
     problems = []
     if res.failed or res.exit_code != 0:
         problems.append(
@@ -197,6 +240,8 @@ def _check_naive(task: Task) -> list[str]:
         res = _run_in(task, patch="naive.patch", hidden=True, args=_hidden_test_paths(task))
     except RuntimeError as exc:
         return [f"naive patch: {exc}"]
+    if abnormal := _abnormal("naive patch", res):
+        return abnormal
     if res.failed == 0:
         return ["naive patch passes all hidden tests (hidden tests too weak)"]
     return []
