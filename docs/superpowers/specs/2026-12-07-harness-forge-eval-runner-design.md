@@ -1,7 +1,7 @@
 # Harness Forge milestone 1: bug-fix task set and paired-eval runner
 
 Date: 2026-12-07
-Status: draft for approval
+Status: approved by Jason on 2026-12-08
 Background: `docs/research/harness-forge-design.md` (the full Harness Forge design) and `NOTES.md` (the review, market scan and model choice).
 
 ## Intent and why
