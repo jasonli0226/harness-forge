@@ -146,8 +146,6 @@ Categories: `off_by_one`, `state_caching`, `parsing_encoding`, `error_path`,
 
 - `docs/research/harness-forge-design.md` — the full Harness Forge design
   (Capture → Distill → Verify → Package).
-- `docs/superpowers/specs/` — the milestone 1 spec (approved).
-- `docs/superpowers/plans/` — the milestone 1 implementation plan.
 - `NOTES.md` — the design review, market scan and model choice.
 
 ## License
