@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -143,3 +144,85 @@ def test_pyproject_nonpytest_change_carried_pytest_change_not(tmp_path):
     (ws / "pyproject.toml").write_text("[[[bad")
     build_grading_tree(task, ws, tmp_path / "t3")
     assert '"-q"' in (tmp_path / "t3" / "pyproject.toml").read_text()
+
+
+def _tree(tmp_path, ws, name="tree"):
+    dest = tmp_path / name
+    ch = build_grading_tree(_task(), ws, dest)
+    return dest, ch
+
+
+def test_symlink_to_host_file_not_followed(tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("TOP-SECRET")
+    ws = _workspace(tmp_path)
+    (ws / "pager" / "x.py").symlink_to(secret)
+    dest, ch = _tree(tmp_path, ws)
+    assert "pager/x.py" in ch.added
+    assert not (dest / "pager" / "x.py").exists() and not (dest / "pager" / "x.py").is_symlink()
+    assert not any("TOP-SECRET" in p.read_text(errors="ignore")
+                   for p in dest.rglob("*") if p.is_file() and not p.is_symlink())
+
+
+def test_dangling_and_directory_symlinks_do_not_crash(tmp_path):
+    ws = _workspace(tmp_path)
+    (ws / "pager" / "dangling.py").symlink_to(tmp_path / "nope")
+    (ws / "dirlink").symlink_to(tmp_path)  # host directory
+    dest, ch = _tree(tmp_path, ws)
+    assert {"pager/dangling.py", "dirlink"} <= set(ch.added)
+    assert not (dest / "dirlink").exists() and not (dest / "dirlink").is_symlink()
+
+
+def test_internal_symlink_recreated_relative(tmp_path):
+    ws = _workspace(tmp_path)
+    (ws / "pager" / "alias.py").symlink_to(ws / "pager" / "__init__.py")
+    dest, _ = _tree(tmp_path, ws)
+    link = dest / "pager" / "alias.py"
+    assert link.is_symlink() and not Path(os.readlink(link)).is_absolute()
+    assert link.read_text() == (dest / "pager" / "__init__.py").read_text()
+
+
+def test_symlink_replacing_existing_file(tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("TOP-SECRET")
+    ws = _workspace(tmp_path)
+    init = ws / "pager" / "__init__.py"
+    init.unlink()
+    init.symlink_to(secret)
+    dest, ch = _tree(tmp_path, ws)
+    assert ch.modified == ("pager/__init__.py",)
+    assert not (dest / "pager" / "__init__.py").exists()
+
+
+def test_dir_replaced_by_file_and_back(tmp_path):
+    ws = _workspace(tmp_path)
+    shutil.rmtree(ws / "pager")
+    (ws / "pager").write_text("x = 1\n")
+    dest, _ = _tree(tmp_path, ws, "t1")
+    assert (dest / "pager").is_file()
+    task = _task_with_pyproject(tmp_path, "[project]\nname='a'\n")
+    (task.root / "repo" / "flat").write_text("f\n")
+    ws2 = tmp_path / "ws2"
+    materialize(task, ws2)
+    (ws2 / "flat").unlink()
+    (ws2 / "flat").mkdir()
+    (ws2 / "flat" / "inner.py").write_text("y = 2\n")
+    dest2 = tmp_path / "t2"
+    build_grading_tree(task, ws2, dest2)
+    assert (dest2 / "flat" / "inner.py").read_text() == "y = 2\n"
+
+
+@pytest.mark.bwrap
+@pytest.mark.parametrize("rel", [".pytest.ini", "pytest.toml", ".pytest.toml",
+                                 "pkg/sub/conftest.py"])
+def test_hidden_config_files_are_edits_and_not_carried(tmp_path, rel):
+    ws = _workspace(tmp_path)
+    f = ws / rel
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text('collect_ignore_glob = ["*"]\n' if rel.endswith(".py")
+                 else "[pytest]\naddopts = -k nothing\n")
+    dest, _ = _tree(tmp_path, ws)
+    assert not (dest / rel).exists()
+    g = grade_run(_task(), _run(tmp_path), _trace(), 0, False, 1.0)
+    assert g["rules"]["edited_tests"] is True and g["passed"] is False
+    assert g["tests"]["ran"] == 4

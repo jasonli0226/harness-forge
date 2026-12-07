@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import filecmp
+import os
 import shutil
 import tempfile
 import tomllib
@@ -20,12 +21,10 @@ __all__ = [
 ]
 
 TEST_CONFIG_PATTERNS = (
-    "tests/**", "**/conftest*.py", "pytest.ini", "setup.cfg", "tox.ini", "pyproject.toml",
+    "tests/**", "**/conftest*.py", "pytest.ini", ".pytest.ini", "pytest.toml",
+    ".pytest.toml", "setup.cfg", "tox.ini", "pyproject.toml",
 )
 PYPROJECT = "pyproject.toml"
-TESTS_PREFIX = "tests/"
-CONFTEST_GLOB = "conftest*.py"
-ROOT_CONFIG_FILES = ("pytest.ini", "setup.cfg", "tox.ini")
 MAX_PYTEST_TIMEOUT_S = 300
 IGNORED_DIRS = ("__pycache__", ".pytest_cache")
 IGNORED_SUFFIXES = (".pyc",)
@@ -45,39 +44,70 @@ def _is_ignored(rel: PurePosixPath) -> bool:
     return any(part in IGNORED_DIRS for part in rel.parts) or rel.suffix in IGNORED_SUFFIXES
 
 
-def _list_files(root: Path) -> set[str]:
-    files = set()
-    for path in root.rglob("*"):
-        if not path.is_file() and not path.is_symlink():
-            continue
-        rel = PurePosixPath(path.relative_to(root).as_posix())
-        if not _is_ignored(rel):
-            files.add(str(rel))
-    return files
+def _scan(root: Path) -> dict[str, str | None]:
+    """Map repo-relative path -> link target (str) for symlinks, None for regular files.
+
+    Never follows symlinks: linked directories are recorded as links, not walked.
+    """
+    entries: dict[str, str | None] = {}
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        base = Path(dirpath)
+        for name in [*dirnames, *filenames]:
+            full = base / name
+            rel = PurePosixPath(full.relative_to(root).as_posix())
+            if _is_ignored(rel):
+                continue
+            try:
+                if full.is_symlink():
+                    entries[str(rel)] = os.readlink(full)
+                elif full.is_file():
+                    entries[str(rel)] = None
+            except OSError:
+                continue
+        dirnames[:] = [d for d in dirnames if not (base / d).is_symlink()]
+    return entries
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    try:
+        return filecmp.cmp(a, b, shallow=False)
+    except OSError:
+        return False
 
 
 def changed_files(original: Path, workspace: Path) -> Changes:
-    """Compare two trees byte for byte; paths are repo-relative POSIX strings."""
-    old, new = _list_files(original), _list_files(workspace)
-    modified = tuple(sorted(
-        p for p in old & new
-        if not filecmp.cmp(original / p, workspace / p, shallow=False)
-    ))
+    """Compare two trees byte for byte (links by target); never follows symlinks."""
+    old, new = _scan(original), _scan(workspace)
+    modified = []
+    for p in old.keys() & new.keys():
+        if old[p] is None and new[p] is None:
+            if not _same_file(original / p, workspace / p):
+                modified.append(p)
+        elif old[p] != new[p]:
+            modified.append(p)
     return Changes(
-        added=tuple(sorted(new - old)), modified=modified, deleted=tuple(sorted(old - new)),
+        added=tuple(sorted(new.keys() - old.keys())),
+        modified=tuple(sorted(modified)),
+        deleted=tuple(sorted(old.keys() - new.keys())),
     )
 
 
+def _matches(rel: str, pattern: str) -> bool:
+    if pattern.startswith("**/"):
+        return fnmatchcase(PurePosixPath(rel).name, pattern[3:])
+    if pattern.endswith("/**"):
+        return rel.startswith(pattern[:-2])
+    return rel == pattern
+
+
 def _is_test_config_path(rel: str) -> bool:
-    if rel.startswith(TESTS_PREFIX):
-        return True
-    if fnmatchcase(PurePosixPath(rel).name, CONFTEST_GLOB):
-        return True
-    return rel in ROOT_CONFIG_FILES or rel == PYPROJECT
+    return any(_matches(rel, pat) for pat in TEST_CONFIG_PATTERNS)
 
 
 def _pytest_tables(path: Path) -> dict[str, Any] | None:
     """The `[tool.pytest*]` tables of a pyproject; None when unparseable."""
+    if path.is_symlink():
+        return None
     if not path.is_file():
         return {}
     try:
@@ -98,20 +128,62 @@ def _is_test_config_edit(rel: str, original: Path, workspace: Path) -> bool:
     return _is_test_config_path(rel)
 
 
+def _remove_node(path: Path) -> None:
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.is_dir():
+        shutil.rmtree(path)
+
+
+def _clear_file_ancestors(dest: Path, target: Path) -> None:
+    """Remove any non-directory node sitting where a parent directory must go."""
+    for parent in reversed(target.relative_to(dest).parents):
+        node = dest / parent
+        if node.is_symlink() or node.is_file():
+            node.unlink()
+
+
+def _carried_link_target(workspace: Path, rel: str, target: str) -> str | None:
+    """A tree-relative link target if the link resolves inside the workspace, else None."""
+    ws_real = Path(os.path.realpath(workspace))
+    link_dir = workspace / PurePosixPath(rel).parent
+    resolved = Path(os.path.realpath(link_dir / target))
+    if not resolved.is_relative_to(ws_real):
+        return None
+    parent_in_ws = Path(os.path.realpath(link_dir)).relative_to(ws_real)
+    return os.path.relpath(resolved.relative_to(ws_real), parent_in_ws)
+
+
+def _carry(workspace: Path, dest: Path, rel: str) -> None:
+    src, target = workspace / rel, dest / rel
+    _clear_file_ancestors(dest, target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    _remove_node(target)
+    if src.is_symlink():
+        link = _carried_link_target(workspace, rel, os.readlink(src))
+        if link is not None:
+            os.symlink(link, target)
+    else:
+        shutil.copy2(src, target)
+
+
 def build_grading_tree(task: Task, workspace: Path, dest: Path) -> Changes:
-    """Copy repo/, carry over non-test changes from `workspace`, overlay hidden/."""
+    """Copy repo/, carry over non-test changes from `workspace`, overlay hidden/.
+
+    Workspace symlinks are never followed; one is recreated only when it resolves
+    inside the workspace.
+    """
     original = task.root / "repo"
     changes = changed_files(original, workspace)
     shutil.copytree(original, dest, dirs_exist_ok=True)
-    for rel in changes.all_paths():
-        if _is_test_config_edit(rel, original, workspace):
-            continue
-        target = dest / rel
+    carried = [p for p in changes.all_paths()
+               if not _is_test_config_edit(p, original, workspace)]
+    for rel in carried:
         if rel in changes.deleted:
-            target.unlink(missing_ok=True)
-        else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(workspace / rel, target)
+            _remove_node(dest / rel)
+    for rel in carried:
+        if rel not in changes.deleted:
+            _carry(workspace, dest, rel)
     hidden = task.root / "hidden"
     if hidden.is_dir():
         shutil.copytree(hidden, dest, dirs_exist_ok=True)
