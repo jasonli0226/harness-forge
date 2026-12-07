@@ -1,0 +1,11 @@
+id: h18-isbn-codes
+split: heldout
+category: regression
+prompt: |
+  Since we upgraded to isbn 1.2.0, some ISBN-10 codes from our older catalogue
+  are rejected as invalid, although 1.1.0 accepted them. For example
+  "0-8044-2957-X" now fails validation. Repro: pytest tests/test_repro.py
+  Please fix this without losing what 1.2.0 added.
+repro_path: tests/test_repro.py
+expected_test_count: 7
+timeout_s: 600

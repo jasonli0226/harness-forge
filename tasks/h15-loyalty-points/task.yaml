@@ -1,0 +1,11 @@
+id: h15-loyalty-points
+split: heldout
+category: interaction
+prompt: |
+  Customers are being shorted on loyalty points. Buying three coffees at
+  $3.50 each is a $10.50 order, which should earn 10 points, but the receipt
+  shows 9. Repro: pytest tests/test_repro.py
+  Please fix the points calculation at checkout.
+repro_path: tests/test_repro.py
+expected_test_count: 6
+timeout_s: 600

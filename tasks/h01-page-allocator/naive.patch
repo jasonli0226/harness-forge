@@ -1,0 +1,11 @@
+--- a/pagealloc/allocator.py
++++ b/pagealloc/allocator.py
+@@ -29,7 +29,7 @@
+         """
+         if count < 1:
+             raise ValueError("count must be at least 1")
+-        for start, length in free_runs(self._bitmap):
++        for start, length in free_runs(self._bitmap + [True]):
+             if length >= count:
+                 self._mark(start, count, True)
+                 self._blocks[start] = count

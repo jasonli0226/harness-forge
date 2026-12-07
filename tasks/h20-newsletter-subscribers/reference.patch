@@ -1,0 +1,11 @@
+--- a/subscribers/emails.py
++++ b/subscribers/emails.py
+@@ -22,7 +22,7 @@
+     if not at or not local or "." not in domain:
+         raise InvalidAddress(address)
+     local = local.split("+", 1)[0]
+-    local = local.replace(".", "")
+     if domain in GMAIL_DOMAINS:
++        local = local.replace(".", "")
+         domain = CANONICAL_GMAIL
+     return f"{local}@{domain}"

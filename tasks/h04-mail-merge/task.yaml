@@ -1,0 +1,12 @@
+id: h04-mail-merge
+split: heldout
+category: state_caching
+prompt: |
+  Values from one mail-merge message are showing up in later messages. After
+  I render a message with a personal discount code, the next customer, who
+  should get the template's standard code, gets the previous customer's code
+  instead. Repro: pytest tests/test_repro.py
+  Can you fix this?
+repro_path: tests/test_repro.py
+expected_test_count: 6
+timeout_s: 600

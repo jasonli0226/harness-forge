@@ -1,0 +1,17 @@
+--- a/mdtable/parse.py
++++ b/mdtable/parse.py
+@@ -29,12 +29,12 @@
+     character after it: "\|" is a literal pipe inside a cell and "\\" is a
+     literal backslash. The escaping backslash is not part of the cell text.
+     """
+-    text = line.strip()
++    text = line.strip().replace("\\|", "\x00")
+     if text.startswith("|"):
+         text = text[1:]
+     if text.endswith("|"):
+         text = text[:-1]
+-    return [cell.strip().replace("\\|", "|") for cell in text.split("|")]
++    return [cell.strip().replace("\x00", "|") for cell in text.split("|")]
+ 
+ 
+ def _alignment(cell):

@@ -1,0 +1,11 @@
+--- a/slugs/slugify.py
++++ b/slugs/slugify.py
+@@ -19,7 +19,7 @@
+     trailing hyphen, and is at most MAX_LENGTH characters long, cut at a
+     hyphen when the title is longer.
+     """
+-    text = unicodedata.normalize("NFC", title)
++    text = unicodedata.normalize("NFKD", title)
+     text = text.encode("ascii", "ignore").decode("ascii")
+     slug = _SEPARATORS.sub("-", text.lower()).strip("-")
+     return _truncate(slug)

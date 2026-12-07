@@ -1,0 +1,12 @@
+--- a/pagealloc/runs.py
++++ b/pagealloc/runs.py
+@@ -20,8 +20,7 @@
+             runs.append((start, index - start))
+             start = None
+     if start is not None:
+-        last = len(bitmap) - 1
+-        runs.append((start, last - start))
++        runs.append((start, len(bitmap) - start))
+     return runs
+ 
+ 

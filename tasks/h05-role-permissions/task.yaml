@@ -1,0 +1,12 @@
+id: h05-role-permissions
+split: heldout
+category: state_caching
+prompt: |
+  Permission changes don't always reach roles that inherit them. We granted
+  "comment" to the viewer role, and the editor role (which inherits from
+  viewer) still can't comment, unless we restart the service. Repro:
+  pytest tests/test_repro.py
+  Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 7
+timeout_s: 600

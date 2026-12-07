@@ -1,0 +1,11 @@
+--- a/mailmerge/template.py
++++ b/mailmerge/template.py
+@@ -33,7 +33,7 @@
+         Neither `values` nor the template's defaults are modified.
+         Raises MissingField for a placeholder that has no value.
+         """
+-        merged = self.defaults
++        merged = dict(self.defaults)
+         merged.update(values)
+         try:
+             return self._compiled.substitute(merged)

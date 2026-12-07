@@ -1,0 +1,10 @@
+--- a/authclient/tokens.py
++++ b/authclient/tokens.py
+@@ -1,6 +1,6 @@
+ """Caching and refreshing access tokens."""
+ 
+-DEFAULT_MARGIN_S = 5
++DEFAULT_MARGIN_S = 30
+ 
+ 
+ class TokenManager:

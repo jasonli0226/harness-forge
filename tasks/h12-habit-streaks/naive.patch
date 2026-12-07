@@ -1,0 +1,20 @@
+--- a/habits/log.py
++++ b/habits/log.py
+@@ -1,7 +1,7 @@
+ """A user's check-ins for one habit."""
+ 
+ from habits.streaks import current_streak, longest_streak
+-from habits.timeutil import local_day
++from habits.timeutil import parse_timestamp
+ 
+ 
+ class HabitLog:
+@@ -13,7 +13,7 @@
+ 
+     def check_in(self, timestamp):
+         """Record a check-in at `timestamp` (ISO 8601 text with an offset)."""
+-        self.days.add(local_day(timestamp, self.tz))
++        self.days.add(parse_timestamp(timestamp).astimezone(self.tz).date())
+ 
+     def current_streak(self, today):
+         return current_streak(self.days, today)

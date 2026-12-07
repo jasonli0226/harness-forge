@@ -1,0 +1,11 @@
+id: h16-chat-inbox
+split: heldout
+category: ordering_time
+prompt: |
+  The conversation list sometimes shows an old message as the latest one.
+  When a phone that was offline syncs late, its older message replaces the
+  preview of the newest message in that thread. Repro: pytest tests/test_repro.py
+  Can you fix it?
+repro_path: tests/test_repro.py
+expected_test_count: 6
+timeout_s: 600

@@ -1,0 +1,11 @@
+--- a/authclient/tokens.py
++++ b/authclient/tokens.py
+@@ -30,7 +30,7 @@
+             token, ttl = self._fetch()
+             self.fetch_count += 1
+             self._token = token
+-            self._expires_at = self._clock() + ttl
++            self._expires_at = now + ttl
+         return self._token
+ 
+     def authorization_header(self):

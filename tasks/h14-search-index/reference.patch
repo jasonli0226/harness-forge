@@ -1,0 +1,18 @@
+--- a/docsearch/search.py
++++ b/docsearch/search.py
+@@ -1,4 +1,6 @@
+ """The search box: free text in, ranked article titles out."""
++
++from docsearch.tokens import tokenize
+ 
+ 
+ def search(index, query, limit=10):
+@@ -7,7 +9,7 @@
+     Matching ignores case and punctuation, the same way articles are
+     indexed. Results are ordered by score (highest first), then by title.
+     """
+-    terms = query.split()
++    terms = tokenize(query)
+     scores = index.lookup(terms)
+     ranked = sorted(scores, key=lambda doc: (-scores[doc], index.titles[doc]))
+     return [index.titles[doc] for doc in ranked[:limit]]

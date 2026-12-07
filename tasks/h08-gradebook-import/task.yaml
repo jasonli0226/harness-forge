@@ -1,0 +1,13 @@
+id: h08-gradebook-import
+split: heldout
+category: error_path
+prompt: |
+  Importing a grades CSV that has a bad line leaves the gradebook half
+  updated: the rows above the bad line get added even though the import
+  reports a failure. A teacher then fixes the file, re-imports it, and the
+  import fails again on the rows that went in the first time. Repro:
+  pytest tests/test_repro.py
+  Please fix the import.
+repro_path: tests/test_repro.py
+expected_test_count: 7
+timeout_s: 600

@@ -1,0 +1,11 @@
+id: h01-page-allocator
+split: heldout
+category: off_by_one
+prompt: |
+  Our page pool never seems to hand out its last page. With a 4-page pool,
+  allocating 3 pages works, but asking for 1 more page raises OutOfMemory
+  even though one page is clearly still free. Repro: pytest tests/test_repro.py
+  Please find the cause and fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 7
+timeout_s: 600

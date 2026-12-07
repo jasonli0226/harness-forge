@@ -1,0 +1,13 @@
+--- a/chat/inbox.py
++++ b/chat/inbox.py
+@@ -20,7 +20,9 @@
+         if message in messages:
+             return
+         messages.append(message)
+-        self._latest[message.thread] = message
++        latest = self._latest.get(message.thread)
++        if latest is None or order_key(message) > order_key(latest):
++            self._latest[message.thread] = message
+ 
+     def transcript(self, thread):
+         """All messages of `thread` in canonical order."""

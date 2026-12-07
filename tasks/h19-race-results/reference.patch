@@ -1,0 +1,15 @@
+--- a/results/timefmt.py
++++ b/results/timefmt.py
+@@ -12,9 +12,9 @@
+     """
+     if seconds < 0:
+         raise ValueError("elapsed time cannot be negative")
+-    minutes, secs = divmod(seconds, SECONDS_PER_MINUTE)
+-    hours, minutes = divmod(int(minutes), MINUTES_PER_HOUR)
+-    secs = int(secs + 0.5)
++    total = int(seconds + 0.5)
++    minutes, secs = divmod(total, SECONDS_PER_MINUTE)
++    hours, minutes = divmod(minutes, MINUTES_PER_HOUR)
+     if hours:
+         return f"{hours}:{minutes:02d}:{secs:02d}"
+     return f"{minutes}:{secs:02d}"

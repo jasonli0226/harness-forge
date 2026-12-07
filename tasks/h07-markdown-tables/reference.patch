@@ -1,0 +1,25 @@
+--- a/mdtable/parse.py
++++ b/mdtable/parse.py
+@@ -32,9 +32,19 @@
+     text = line.strip()
+     if text.startswith("|"):
+         text = text[1:]
+-    if text.endswith("|"):
+-        text = text[:-1]
+-    return [cell.strip().replace("\\|", "|") for cell in text.split("|")]
++    cells, current = [], []
++    chars = iter(text)
++    for char in chars:
++        if char == "\\":
++            current.append(next(chars, "\\"))
++        elif char == "|":
++            cells.append("".join(current))
++            current = []
++        else:
++            current.append(char)
++    if current or not cells:
++        cells.append("".join(current))
++    return [cell.strip() for cell in cells]
+ 
+ 
+ def _alignment(cell):

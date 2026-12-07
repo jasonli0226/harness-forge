@@ -1,0 +1,11 @@
+--- a/logscan/context.py
++++ b/logscan/context.py
+@@ -12,7 +12,7 @@
+     """
+     groups = []
+     for i in hits:
+-        start = max(i - before, 1)
++        start = max(i - before, 0)
+         stop = min(i + after + 1, n_lines)
+         if groups and start <= groups[-1][1]:
+             groups[-1] = (groups[-1][0], max(groups[-1][1], stop))

@@ -1,0 +1,11 @@
+id: h17-api-tokens
+split: heldout
+category: ordering_time
+prompt: |
+  Our API client sometimes sends requests with an access token that has
+  already expired, and they come back 401. It mostly happens when the auth
+  server is slow to answer. Repro: pytest tests/test_repro.py
+  Please fix the token handling.
+repro_path: tests/test_repro.py
+expected_test_count: 6
+timeout_s: 600

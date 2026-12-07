@@ -1,0 +1,11 @@
+--- a/isbn/codes.py
++++ b/isbn/codes.py
+@@ -12,7 +12,7 @@
+ 
+     Any other character is kept, so it makes the code invalid.
+     """
+-    return re.sub(r"\D", "", raw)
++    return re.sub(r"[^0-9X]", "", raw)
+ 
+ 
+ def _isbn10_check(first9):

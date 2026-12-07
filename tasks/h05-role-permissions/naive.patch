@@ -1,0 +1,12 @@
+--- a/acl/roles.py
++++ b/acl/roles.py
+@@ -77,6 +77,9 @@
+ 
+     def _invalidate(self, role):
+         self._cache.pop(role, None)
++        for child, parents in self._parents.items():
++            if role in parents:
++                self._cache.pop(child, None)
+ 
+     def _require(self, role):
+         if role not in self._grants:

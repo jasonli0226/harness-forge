@@ -1,0 +1,11 @@
+id: h06-blog-slugs
+split: heldout
+category: parsing_encoding
+prompt: |
+  Post URLs lose letters when the title has accents. "Crème brûlée recipe"
+  becomes "crme-brle-recipe" instead of "creme-brulee-recipe", which looks
+  terrible in links. Repro: pytest tests/test_repro.py
+  Please fix the slug generation.
+repro_path: tests/test_repro.py
+expected_test_count: 7
+timeout_s: 600

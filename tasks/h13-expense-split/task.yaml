@@ -1,0 +1,11 @@
+id: h13-expense-split
+split: heldout
+category: interaction
+prompt: |
+  When we split a shared expense, the shares sometimes don't add up to what
+  was paid. Splitting "19.99" between two people gives shares totalling
+  19.98, so a cent goes missing. Repro: pytest tests/test_repro.py
+  Please fix it so the split always matches the amount.
+repro_path: tests/test_repro.py
+expected_test_count: 6
+timeout_s: 600

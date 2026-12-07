@@ -1,0 +1,11 @@
+id: h07-markdown-tables
+split: heldout
+category: parsing_encoding
+prompt: |
+  Our Markdown table parser falls over on cells that contain an escaped pipe.
+  A row like "| a \| b | c |" should have two cells, "a | b" and "c", but it
+  gets split into three. Repro: pytest tests/test_repro.py
+  Please fix the parser.
+repro_path: tests/test_repro.py
+expected_test_count: 7
+timeout_s: 600
