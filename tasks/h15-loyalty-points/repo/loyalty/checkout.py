@@ -13,11 +13,7 @@ class Receipt:
 
 
 def checkout(items, tier="basic", code=None):
-    """Total the cart and work out the loyalty points it earns.
-
-    Points are earned on the amount actually paid, i.e. the order total
-    after any discount code, and the member's tier bonus is applied to them.
-    """
+    """Total the cart and work out the loyalty points it earns."""
     subtotal = sum(line_total(item) for item in items)
     total = apply_discount(subtotal, code)
     points = sum(points_for(line_total(item)) for item in items)

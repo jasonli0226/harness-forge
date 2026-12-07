@@ -5,14 +5,21 @@ import re
 ISBN10_LENGTH = 10
 ISBN13_LENGTH = 13
 TEN = "X"  # an ISBN-10 check digit of 10 is written as X
+LABEL_CHARS = "ISBN-103: "
+
+
+def _strip_label(raw):
+    """Remove a leading "ISBN", "ISBN-10" or "ISBN-13" label, with its colon."""
+    return raw.lstrip(LABEL_CHARS)
 
 
 def normalize(raw):
-    """Return the bare code: hyphens and spaces removed, letters upper-cased.
+    """Return the bare code: label, hyphens and spaces removed, letters upper-cased.
 
     Any other character is kept, so it makes the code invalid.
     """
-    return re.sub(r"\D", "", raw)
+    code = _strip_label(raw.strip().upper())
+    return re.sub(r"[ -]", "", code)
 
 
 def _isbn10_check(first9):

@@ -1,7 +1,8 @@
 --- a/authclient/tokens.py
 +++ b/authclient/tokens.py
-@@ -1,6 +1,6 @@
- """Caching and refreshing access tokens."""
+@@ -4,7 +4,7 @@
+ not when its answer reaches us.
+ """
  
 -DEFAULT_MARGIN_S = 5
 +DEFAULT_MARGIN_S = 30

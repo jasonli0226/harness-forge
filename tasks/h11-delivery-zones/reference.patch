@@ -1,9 +1,9 @@
 --- a/geo/points.py
 +++ b/geo/points.py
 @@ -32,7 +32,7 @@
-     GeoJSON positions (what the geocoder returns for an address) are
-     [longitude, latitude], optionally followed by an altitude.
-     """
+ 
+ def from_geojson(position):
+     """Convert a GeoJSON position to a Point."""
 -    lat, lon = position[0], position[1]
 +    lon, lat = position[0], position[1]
      return _checked(lat, lon)

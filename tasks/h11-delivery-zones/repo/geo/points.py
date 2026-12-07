@@ -1,4 +1,8 @@
-"""Geographic points and distances."""
+"""Geographic points and distances.
+
+The geocoder returns addresses as GeoJSON positions: [longitude, latitude],
+optionally followed by an altitude. Our zone configuration writes "lat,lon".
+"""
 
 import math
 from typing import NamedTuple
@@ -27,11 +31,7 @@ def parse_point(text):
 
 
 def from_geojson(position):
-    """Convert a GeoJSON position to a Point.
-
-    GeoJSON positions (what the geocoder returns for an address) are
-    [longitude, latitude], optionally followed by an altitude.
-    """
+    """Convert a GeoJSON position to a Point."""
     lat, lon = position[0], position[1]
     return _checked(lat, lon)
 

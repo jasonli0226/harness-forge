@@ -2,20 +2,22 @@
 
 import re
 
-_AMOUNT = re.compile(r"^(?P<sign>-?)\$?(?P<digits>[0-9][0-9,]*(\.[0-9]{1,2})?)$")
+_AMOUNT = re.compile(r"^(?P<sign>-?)\$?(?P<units>[0-9][0-9,]*)(\.(?P<frac>[0-9]{1,2}))?$")
 CENTS_PER_DOLLAR = 100
 
 
 def parse_amount(text):
-    """Parse an amount such as "12.50", "$1,234.56" or "-3" into dollars.
+    """Parse an amount such as "12.50", "$1,234.56" or "-3" into integer cents.
 
-    Returns a float number of dollars. Negative amounts are refunds.
+    Negative amounts are refunds. At most two decimal places are allowed.
     """
     match = _AMOUNT.match(text.strip())
     if not match:
         raise ValueError(f"not an amount: {text!r}")
-    value = float(match["digits"].replace(",", ""))
-    return -value if match["sign"] else value
+    units = int(match["units"].replace(",", ""))
+    frac = int((match["frac"] or "0").ljust(2, "0"))
+    cents = units * CENTS_PER_DOLLAR + frac
+    return -cents if match["sign"] else cents
 
 
 def format_cents(cents):

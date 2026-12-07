@@ -1,11 +1,17 @@
 --- a/isbn/codes.py
 +++ b/isbn/codes.py
-@@ -12,7 +12,7 @@
+@@ -5,12 +5,12 @@
+ ISBN10_LENGTH = 10
+ ISBN13_LENGTH = 13
+ TEN = "X"  # an ISBN-10 check digit of 10 is written as X
+-LABEL_CHARS = "ISBN-103: "
++LABEL = re.compile(r"^ISBN(-1[03])?:?\s*")
  
-     Any other character is kept, so it makes the code invalid.
-     """
--    return re.sub(r"\D", "", raw)
-+    return re.sub(r"[\s-]", "", raw).upper()
+ 
+ def _strip_label(raw):
+     """Remove a leading "ISBN", "ISBN-10" or "ISBN-13" label, with its colon."""
+-    return raw.lstrip(LABEL_CHARS)
++    return LABEL.sub("", raw)
  
  
- def _isbn10_check(first9):
+ def normalize(raw):

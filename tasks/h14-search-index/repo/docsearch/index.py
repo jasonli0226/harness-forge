@@ -21,10 +21,9 @@ class InvertedIndex:
     def lookup(self, terms):
         """Return {doc_id: score} for documents containing every term.
 
-        `terms` are compared exactly with the index tokens, so they must
-        already be tokens (see tokenize). The score is the total number of
-        occurrences of the terms in the document. An empty list matches
-        nothing.
+        `terms` are compared exactly with the index tokens. The score is
+        the total number of occurrences of the terms in the document. An
+        empty list matches nothing.
         """
         if not terms:
             return {}

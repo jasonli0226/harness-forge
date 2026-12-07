@@ -1,6 +1,6 @@
 --- a/authclient/tokens.py
 +++ b/authclient/tokens.py
-@@ -30,7 +30,7 @@
+@@ -31,7 +31,7 @@
              token, ttl = self._fetch()
              self.fetch_count += 1
              self._token = token

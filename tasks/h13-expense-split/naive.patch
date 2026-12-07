@@ -1,10 +1,8 @@
 --- a/splitter/split.py
 +++ b/splitter/split.py
-@@ -13,6 +13,6 @@
-     if not people:
-         raise ValueError("nobody to split between")
-     dollars = parse_amount(amount_text)
--    cents = int(dollars * CENTS_PER_DOLLAR)
-+    cents = int(dollars * CENTS_PER_DOLLAR + 0.5)
-     shares = allocate(cents, weights or [1] * len(people))
-     return dict(zip(people, shares))
+@@ -21,4 +21,4 @@
+     cents = parse_amount(amount_text)
+     names = roster(people)
+     shares = allocate(cents, weights or [1] * len(names))
+-    return dict(zip(names, shares))
++    return dict(zip(people, shares))

@@ -1,4 +1,8 @@
-"""Loyalty point rules."""
+"""Loyalty point rules.
+
+An order earns points on the amount the member actually pays for it, after
+any discount code; the member's tier bonus is then applied to those points.
+"""
 
 CENTS_PER_POINT = 100
 TIER_MULTIPLIERS = {"basic": 1, "silver": 1.5, "gold": 2}

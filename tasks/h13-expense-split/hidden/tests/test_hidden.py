@@ -1,26 +1,27 @@
 from splitter import split_expense
 
 
-def test_refund_adds_up():
-    shares = split_expense("-19.99", ["ann", "bob"])
-    assert shares == {"ann": -1000, "bob": -999}
+def test_weights_follow_their_people():
+    shares = split_expense("10.00", ["walt", "bea", "cy"], weights=[1, 2, 2])
+    assert shares == {"bea": 400, "cy": 400, "walt": 200}
 
 
-def test_more_awkward_amounts():
-    for text, cents in [("4.35", 435), ("0.29", 29), ("1,234.57", 123457),
-                        ("$8.20", 820), ("-4.35", -435), ("-0.29", -29)]:
-        shares = split_expense(text, ["a", "b", "c"])
+def test_same_person_listed_twice():
+    shares = split_expense("60.00", ["Ann", "bob", "ann "], weights=[1, 1, 1])
+    assert shares == {"Ann": 4000, "bob": 2000}
+
+
+def test_equal_split_of_odd_cents():
+    assert split_expense("0.07", ["bob", "amy"]) == {"amy": 4, "bob": 3}
+    assert split_expense("0.07", ["bob", "Amy", "BOB"]) == {"Amy": 4, "bob": 3}
+
+
+def test_weighted_refund():
+    shares = split_expense("-9.00", ["zed", "al"], weights=[2, 1])
+    assert shares == {"zed": -600, "al": -300}
+
+
+def test_amount_formats():
+    for text, cents in [("$1,234.57", 123457), ("-0.29", -29), ("19.99", 1999), ("4.5", 450)]:
+        shares = split_expense(text, ["c", "a", "b"], weights=[3, 1, 1])
         assert sum(shares.values()) == cents, text
-
-
-def test_weighted_split():
-    shares = split_expense("10.01", ["ann", "bob"], weights=[2, 1])
-    assert shares == {"ann": 667, "bob": 334}
-
-
-def test_whole_dollars():
-    assert split_expense("30", ["a", "b", "c"]) == {"a": 1000, "b": 1000, "c": 1000}
-
-
-def test_single_cent_amounts():
-    assert split_expense("0.07", ["a", "b"]) == {"a": 4, "b": 3}

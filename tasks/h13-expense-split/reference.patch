@@ -1,10 +1,25 @@
 --- a/splitter/split.py
 +++ b/splitter/split.py
-@@ -13,6 +13,6 @@
-     if not people:
-         raise ValueError("nobody to split between")
-     dollars = parse_amount(amount_text)
--    cents = int(dollars * CENTS_PER_DOLLAR)
-+    cents = round(dollars * CENTS_PER_DOLLAR)
-     shares = allocate(cents, weights or [1] * len(people))
-     return dict(zip(people, shares))
+@@ -2,7 +2,7 @@
+ 
+ from splitter.allocate import allocate
+ from splitter.money import parse_amount
+-from splitter.people import roster
++from splitter.people import person_key, roster
+ 
+ 
+ def split_expense(amount_text, people, weights=None):
+@@ -20,5 +20,12 @@
+         raise ValueError("need one weight per person")
+     cents = parse_amount(amount_text)
+     names = roster(people)
+-    shares = allocate(cents, weights or [1] * len(names))
++    if weights is None:
++        merged = [1] * len(names)
++    else:
++        totals = dict.fromkeys(map(person_key, names), 0)
++        for person, weight in zip(people, weights):
++            totals[person_key(person)] += weight
++        merged = [totals[person_key(name)] for name in names]
++    shares = allocate(cents, merged)
+     return dict(zip(names, shares))

@@ -1,4 +1,8 @@
-"""Caching and refreshing access tokens."""
+"""Caching and refreshing access tokens.
+
+The auth server starts a token's ttl when it receives the token request,
+not when its answer reaches us.
+"""
 
 DEFAULT_MARGIN_S = 5
 
@@ -7,10 +11,7 @@ class TokenManager:
     """Hands out a cached access token, fetching a new one when needed.
 
     `fetch()` asks the auth server for a token and returns
-    (token, ttl_seconds). The server starts the ttl when it receives the
-    request, so a token is valid for ttl seconds counted from the moment
-    the request was sent, however long the answer takes to arrive.
-    `clock()` returns the current time in seconds.
+    (token, ttl_seconds). `clock()` returns the current time in seconds.
 
     A cached token is reused until `margin` seconds before it expires.
     """

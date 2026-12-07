@@ -1,8 +1,8 @@
 --- a/docsearch/search.py
 +++ b/docsearch/search.py
-@@ -7,7 +7,7 @@
-     Matching ignores case and punctuation, the same way articles are
-     indexed. Results are ordered by score (highest first), then by title.
+@@ -9,7 +9,7 @@
+ 
+     Results are ordered by score (highest first), then by title.
      """
 -    terms = query.split()
 +    terms = query.lower().split()

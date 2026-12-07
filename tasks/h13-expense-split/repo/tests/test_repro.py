@@ -1,6 +1,7 @@
 from splitter import split_expense
 
 
-def test_shares_add_up():
-    shares = split_expense("19.99", ["ann", "bob"])
-    assert sum(shares.values()) == 1999
+def test_cabin_weekend():
+    # zoe stayed two nights, adam one
+    shares = split_expense("90.00", ["zoe", "adam"], weights=[2, 1])
+    assert shares == {"zoe": 6000, "adam": 3000}

@@ -1,7 +1,7 @@
 --- a/loyalty/checkout.py
 +++ b/loyalty/checkout.py
-@@ -20,5 +20,5 @@
-     """
+@@ -16,5 +16,5 @@
+     """Total the cart and work out the loyalty points it earns."""
      subtotal = sum(line_total(item) for item in items)
      total = apply_discount(subtotal, code)
 -    points = sum(points_for(line_total(item)) for item in items)

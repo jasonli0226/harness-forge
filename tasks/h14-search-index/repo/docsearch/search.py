@@ -1,11 +1,13 @@
-"""The search box: free text in, ranked article titles out."""
+"""The search box: free text in, ranked article titles out.
+
+Searching ignores case and punctuation, the same way articles are indexed.
+"""
 
 
 def search(index, query, limit=10):
     """Return the titles of articles matching every word of `query`.
 
-    Matching ignores case and punctuation, the same way articles are
-    indexed. Results are ordered by score (highest first), then by title.
+    Results are ordered by score (highest first), then by title.
     """
     terms = query.split()
     scores = index.lookup(terms)
