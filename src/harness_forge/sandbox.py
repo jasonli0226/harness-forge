@@ -20,7 +20,7 @@ from pathlib import Path, PurePosixPath
 
 __all__ = [
     "SANDBOX_HOME", "bwrap_path", "python_runtime_binds", "sandbox_python",
-    "sandbox_path_env", "sandbox_argv",
+    "sandbox_path_env", "sandbox_argv", "assert_safe_binds",
 ]
 
 BWRAP = "bwrap"
@@ -155,4 +155,54 @@ def sandbox_argv(
     argv += ["--bind", ws, ws, "--chdir", ws, "--clearenv"]
     for key, value in {**env, "HOME": str(SANDBOX_HOME)}.items():
         argv += ["--setenv", key, value]
-    return [*argv, "--", *inner]
+    argv = [*argv, "--", *inner]
+    assert_safe_binds(argv)
+    return argv
+
+
+# Number of arguments each bwrap option emitted by sandbox_argv takes.
+_BWRAP_ARITY = {
+    "--die-with-parent": 0, "--new-session": 0, "--unshare-all": 0, "--share-net": 0,
+    "--clearenv": 0, "--proc": 1, "--dev": 1, "--tmpfs": 1, "--chdir": 1,
+    "--symlink": 2, "--setenv": 2, "--ro-bind": 2, "--bind": 2,
+}
+_BIND_OPTIONS = ("--ro-bind", "--bind")
+SENSITIVE_HOME_PATHS = (".pi", ".pi/agent/auth.json")
+
+
+def _bind_sources(argv: Sequence[str]) -> list[str]:
+    sources: list[str] = []
+    i = 1  # argv[0] is the bwrap executable
+    while i < len(argv) and argv[i] != "--":
+        opt = argv[i]
+        if opt not in _BWRAP_ARITY:
+            raise ValueError(f"unknown bwrap option in sandbox argv: {opt!r}")
+        if opt in _BIND_OPTIONS:
+            sources.append(argv[i + 1])
+        i += 1 + _BWRAP_ARITY[opt]
+    return sources
+
+
+def _forms(path: str) -> set[Path]:
+    return {Path(os.path.abspath(path)), Path(os.path.realpath(path))}
+
+
+def _is_unsafe_source(src: str) -> bool:
+    home_forms = _forms(str(Path.home()))
+    blocked = {Path("/"), Path("/home"), *home_forms}
+    sensitive = {p for h in home_forms for rel in SENSITIVE_HOME_PATHS for p in _forms(str(h / rel))}
+    for form in _forms(src):
+        if form in blocked or any(s == form or s.is_relative_to(form) for s in sensitive):
+            return True
+    return False
+
+
+def assert_safe_binds(argv: Sequence[str]) -> None:
+    """Raise ValueError if a bind source in a bwrap argv exposes the host home or pi auth.
+
+    Rejected: `/`, `/home`, `Path.home()`, and any ancestor of (or equal to)
+    `~/.pi` or `~/.pi/agent/auth.json`. Only bind sources (not destinations) count.
+    """
+    for src in _bind_sources(argv):
+        if _is_unsafe_source(src):
+            raise ValueError(f"unsafe sandbox bind source: {src}")
