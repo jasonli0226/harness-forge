@@ -1,0 +1,5 @@
+.claude/worktrees/
+.superpowers/
+runs/
+.venv/
+__pycache__/
