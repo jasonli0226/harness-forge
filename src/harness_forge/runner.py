@@ -259,8 +259,8 @@ def _load_trace(adapter: AgentAdapter, run: RunSpec) -> tuple[Trace | None, Path
         return None, None, note
     try:
         return adapter.trace(run), path, None
-    except (ValueError, UnicodeDecodeError) as exc:
-        return None, path, f"session not graded: {exc}"
+    except Exception as exc:  # noqa: BLE001 - agent-controlled input; type name only
+        return None, path, f"session unreadable: {type(exc).__name__}"
 
 
 def _thinking_served(path: Path | None) -> str | None:
@@ -281,35 +281,41 @@ def _thinking_served(path: Path | None) -> str | None:
     return level
 
 
-def _prepare(run: RunSpec, task: Task) -> None:
+def _prepare(run: RunSpec) -> None:
     if run.run_dir.is_symlink():
         run.run_dir.unlink()
     elif run.run_dir.exists():
         shutil.rmtree(run.run_dir)
     run.run_dir.mkdir(parents=True)
-    materialize(task, run.workspace)
 
 
 def run_one(
     run: RunSpec, task: Task, adapter: AgentAdapter, secrets: Sequence[str],
 ) -> dict[str, Any]:
-    """Execute, grade and store one run; returns its grade dict."""
-    _prepare(run, task)
-    argv = sandboxed_command(adapter, run)
-    assert_safe_binds(argv)
-    outcome = _execute(argv, run.workspace, run.timeout_s)
-    trace, session, note = _load_trace(adapter, run)
-    grade = grade_run(task, run, trace, outcome.exit_code, outcome.timed_out,
-                      outcome.wall_s, started_at=outcome.started_at)
-    grade["thinking_served"] = _thinking_served(session)
+    """Execute, grade and store one run; returns its grade dict.
 
-    notes = [n for n in (note, write_diff(task.root / "repo", run.workspace,
-                                          run.run_dir / "diff.patch", secrets)) if n]
-    stderr = outcome.stderr + b"".join(f"\nhforge: {n}\n".encode() for n in notes)
-    _write_artifact(run.run_dir / "stdout.txt", outcome.stdout, secrets)
-    _write_artifact(run.run_dir / "stderr.txt", stderr, secrets)
-    _write_artifact(run.run_dir / "trace.jsonl", _trace_jsonl(trace), secrets)
-    scrub_tree(run.run_dir, secrets)
+    The run dir is scrubbed even when a harness step raises (the exception still
+    propagates, and the run is redone on resume since grade.json is missing).
+    """
+    _prepare(run)
+    try:
+        materialize(task, run.workspace)
+        argv = sandboxed_command(adapter, run)
+        assert_safe_binds(argv)
+        outcome = _execute(argv, run.workspace, run.timeout_s)
+        trace, session, note = _load_trace(adapter, run)
+        grade = grade_run(task, run, trace, outcome.exit_code, outcome.timed_out,
+                          outcome.wall_s, started_at=outcome.started_at)
+        grade["thinking_served"] = _thinking_served(session)
+
+        notes = [n for n in (note, write_diff(task.root / "repo", run.workspace,
+                                              run.run_dir / "diff.patch", secrets)) if n]
+        stderr = outcome.stderr + b"".join(f"\nhforge: {n}\n".encode() for n in notes)
+        _write_artifact(run.run_dir / "stdout.txt", outcome.stdout, secrets)
+        _write_artifact(run.run_dir / "stderr.txt", stderr, secrets)
+        _write_artifact(run.run_dir / "trace.jsonl", _trace_jsonl(trace), secrets)
+    finally:
+        scrub_tree(run.run_dir, secrets)
     data = json.dumps(grade, indent=2, ensure_ascii=False).encode("utf-8")
     _write_artifact(run.run_dir / GRADE_FILE, data, secrets)
     return grade

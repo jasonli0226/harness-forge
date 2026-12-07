@@ -437,3 +437,57 @@ def test_cli_refuses_over_budget(tmp_path, capsys):
                  "--runs-dir", str(tmp_path / "runs")])
     assert code == 1
     assert "1.00" in capsys.readouterr().err
+
+
+# ------------------------------------------- malformed sessions / harness errors
+
+MALFORMED_SESSIONS = [
+    '{"type":"message","id":"a","message":"str"}',  # AttributeError in the parser
+    '{"id":[1]}',  # TypeError in the parser
+]
+
+
+def _no_secret_under(root: Path) -> None:
+    proc = subprocess.run(["grep", "-rF", SECRET, str(root)], capture_output=True, check=False)
+    assert proc.returncode == 1, proc.stdout
+
+
+@pytest.mark.bwrap
+@pytest.mark.parametrize("line", MALFORMED_SESSIONS)
+def test_malformed_session_graded_no_session_and_scrubbed(tmp_path, monkeypatch, line):
+    monkeypatch.setenv("OPENROUTER_API_KEY", SECRET)
+    tasks_dir = _tasks_dir(tmp_path)
+    runs = tmp_path / "runs"
+    script = (f"printf '%s\\n' '{line}' \"$OPENROUTER_API_KEY\" > ../session/fake.jsonl; "
+              'echo "$OPENROUTER_API_KEY" > leaked.txt')
+    adapter = _Wrapped(FakeAdapter("noop", tasks_dir), argv=("/bin/sh", "-c", script))
+    summary = run_experiment(_cfg(trials=2), tasks_dir, runs, adapter, [SECRET])
+    assert summary.done == 2  # the first malformed run did not stop the experiment
+    for run_id in _run_ids(runs):
+        run_dir = runs / "exp" / "dev" / run_id
+        assert (run_dir / "session" / "fake.jsonl").is_file()
+        assert "[REDACTED]" in (run_dir / "workspace" / "leaked.txt").read_text()
+        grade = _grade(runs, run_id)
+        assert grade["passed"] is False and "no_session" in grade["reasons"]
+        stderr = (run_dir / "stderr.txt").read_text()
+        assert "hforge: session unreadable: " in stderr
+        assert "str" not in stderr.split("session unreadable: ")[1].split()[0].lower()
+    _no_secret_under(runs)
+
+
+@pytest.mark.bwrap
+def test_grading_error_still_scrubs_run_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", SECRET)
+    tasks_dir = _tasks_dir(tmp_path)
+    runs = tmp_path / "runs"
+
+    def broken_grade(*a, **kw):
+        raise RuntimeError("grading harness failed")
+
+    monkeypatch.setattr(runner, "grade_run", broken_grade)
+    with pytest.raises(RuntimeError, match="grading harness failed"):
+        run_experiment(_cfg(), tasks_dir, runs, FakeAdapter("leak", tasks_dir), [SECRET])
+    run_dir = runs / "exp" / "dev" / _run_ids(runs)[0]
+    assert not (run_dir / "grade.json").exists()
+    assert "OPENROUTER_API_KEY=[REDACTED]" in (run_dir / "session" / "fake.jsonl").read_text()
+    _no_secret_under(runs)
