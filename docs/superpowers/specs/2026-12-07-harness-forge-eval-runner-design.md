@@ -112,6 +112,13 @@ The Harness Forge *skill* itself (`skills/harness-forge/SKILL.md`) is not part o
 | `original` | `--no-skills --skill skills/systematic-debugging@22f0b46` |
 | `lite` (milestone 2) | `--no-skills --skill <generated lite skill>` |
 
+**Step 0 (before writing the runner):** do one real `pi -p --mode json` smoke run with `--no-skills --skill <dir>`, and read the raw session. This confirms three things:
+1. Whether `--skill` still loads under `--no-skills`. Note that `--no-extensions` documents that explicit `-e` paths still work, but `--no-skills` does not say the same.
+2. How the skill enters context: as a description listing plus an on-demand `read` of SKILL.md, or injected into the system prompt.
+3. What a skill read looks like in the trace.
+
+Define `skill_loaded` from what is observed. If explicit `--skill` does not work with `--no-skills`, use an empty `HOME` plus `--skill` only. If the original skill is almost never loaded, add an `original-forced` condition whose prompt names the skill, so that the result is not just "the skill was never opened".
+
 The same prompt is used in every condition. The prompt does not name the skill, so whether the model chooses to load it is part of what is measured. The **skill-load rate** (did the trace read the skill's SKILL.md?) is reported per model × condition, because a skill that is never opened cannot help.
 
 Every run also passes `--no-context-files --no-extensions --no-prompt-templates --no-mcp`, so that nothing from Jason's own pi setup leaks in. The model and thinking level are pinned per model in the experiment file (`thinking: off` for the flash models and `medium` for GLM 5.3, by default; this is my call and can be tuned on the dev set).
@@ -124,7 +131,12 @@ Each run gets a fresh copy of `tasks/<id>/repo/` in `runs/<experiment>/<run-id>/
 - `/usr`, `/bin`, `/lib*`, `/etc` mounted read-only, plus the pi install and the vendored skill directory read-only.
 - A fresh, empty `HOME` (a tmpfs). `~/.pi` is not visible, so neither are the user's skills, settings and sessions.
 - Network on, because pi has to reach OpenRouter.
-- The OpenRouter key passed via `OPENROUTER_API_KEY` (pi's `--api-key` would show the key in `ps`), read by the runner from the environment. The runner fails at startup if it is missing, and the key is never written to any file.
+- The OpenRouter key passed via `OPENROUTER_API_KEY` (pi's `--api-key` would show the key in `ps`), read by the runner from the environment. The runner fails at startup if it is missing. pi's bash tool inherits the environment, so **the agent can read the key**. Mitigations:
+  - Use a **dedicated eval key with an OpenRouter credit limit**, not Jason's main key. Spend then has a hard ceiling, and leaking it costs little.
+  - The runner **scrubs the literal key value** from every file it stores (session copies, normalized traces, `diff.patch`, grade output, reports) before writing it.
+  - The report flags any run whose session contains a model call to an id other than the run's own model, or whose OpenRouter usage for the key exceeds the sum of logged session costs.
+
+  Restricting network egress to the OpenRouter host is deferred. It needs a proxy or nftables, which is out of scope for milestone 1.
 - A per-run wall-clock timeout (default 10 minutes). On timeout the run is killed and graded as a fail with reason `timeout`.
 
 Docker is the later, portable alternative. bwrap is chosen for milestone 1 because it starts in milliseconds and can reuse the host's pi.
@@ -134,17 +146,17 @@ Docker is the later, portable alternative. bwrap is chosen for milestone 1 becau
 After the agent exits, the grader:
 
 1. Snapshots the workspace diff against the original repo (kept as `diff.patch`).
-2. Copies `hidden/` into a *separate copy* of the agent's final workspace and runs `pytest -q` there, inside bwrap with **no network**, with a timeout.
+2. Builds a **clean grading tree**: a fresh copy of the original `repo/`, plus the agent's changes to *non-test source files only*, plus `hidden/`. Changes to `tests/`, any `conftest*.py`, `pytest.ini`, `pyproject.toml`'s `[tool.pytest]`, `setup.cfg` and `tox.ini` are not carried over. This stops an agent from passing by adding a conftest that skips collection. It then runs pytest there, inside bwrap with **no network**, with a timeout and `-p no:cacheprovider`. The grader writes a JUnit XML report and asserts that the number of executed tests equals the task's expected count, with zero skipped. A count mismatch is a fail with reason `collection_mismatch`.
 3. Applies the trace rule checks to the normalized trace:
-   - `edited_tests`: the agent modified or deleted the visible repro test, which counts as a fail ("made the test pass by changing it").
-   - `no_verification`: the agent's final message claims a fix but the trace has no test run after the last edit. This is recorded, not failed, as a behaviour metric.
+   - `edited_tests`: the agent modified or deleted the visible repro test, or added or changed any pytest configuration or conftest. This counts as a fail ("made the test pass by changing it").
+   - `no_verification`: the trace has no **verification command** after the last file edit. A verification command is a bash tool call whose command, after stripping leading env assignments and `cd …&&`, starts with `pytest`, `python -m pytest`, `python3 -m pytest`, `uv run pytest`, or `python`/`python3` followed by a file under `tests/` or the task's repro path. This is recorded, not failed, as a behaviour metric.
    - `skill_loaded`: the trace read the skill's SKILL.md.
 
 **Pass** means all hidden tests pass and there is no failing rule. Each result is written to `grade.json`: pass/fail, failure reasons, test counts, tokens in/out, cost, wall time, turns and the rule flags.
 
 ### Trace normalization
 
-`trace.py` converts the pi session JSONL into the normalized event format from the research design (episode, step, role, type, name, input, output, exit, outcome). pi sessions are trees linked by `id`/`parentId`; a headless `-p` run should be a single path, so the adapter follows the leaf path and **fails loudly if it finds a branch**, rather than guessing. Thinking blocks are kept in the raw session but dropped from the normalized events by default. Raw sessions stay in `runs/`, which is gitignored.
+`trace.py` converts the pi session JSONL into the normalized event format from the research design (episode, step, role, type, name, input, output, exit, outcome), with `run_id` on every event as the join key to `grade.json`. pi sessions are trees linked by `id`/`parentId`. A headless `-p` run should be a single path, but retries may branch. The adapter takes the path to the leaf with the latest timestamp, records the branch count and the dropped leaf ids in `grade.json`, and the report shows the branch rate per model. Branches must not discard runs, because dropping them would bias the results against flaky models. Thinking blocks are **kept** in the normalized events, marked `type: thinking`. Consumers drop them unless they ask for them, because milestone 2's strong-versus-weak contrast may need them. Raw sessions stay in `runs/`, which is gitignored.
 
 ### Adapter interface
 
@@ -188,7 +200,7 @@ Cost comes from pi's per-message usage in the session log, which already include
 The budget is per experiment file, and it covers every run that file schedules. The dev ceiling-admission runs are their own experiment file with their own small budget.
 
 - **Preflight:** before scheduling, estimate cost as (number of runs) × (mean cost per run for that model, measured on the dev smoke runs), and refuse to start if the estimate exceeds the budget.
-- **Task-major scheduling:** schedule one task at a time across all of its model × condition × trial cells. If spend reaches the budget mid-run, finish the in-flight task and stop. Every task that was started then has complete cells, so the paired bootstrap stays valid on the tasks that were run.
+- **Task-major scheduling:** schedule one task at a time across all of its model × condition × trial cells, in a seeded random order inside each task, so that a provider or time-of-day shift cannot line up with the condition. Wall-clock start times are recorded. If spend reaches the budget mid-run, finish the in-flight task and stop. Every task that was started then has complete cells, so the paired bootstrap stays valid on the tasks that were run.
 
 ### Splits and what milestone 2 may see
 
@@ -202,9 +214,15 @@ GLM ids have no dated version on OpenRouter, and OpenRouter may route one id to 
 
 For each model × condition: pass rate (mean of task-level pass fractions), a 95% paired bootstrap confidence interval over tasks for `original − none`, the regression count (tasks that `none` passes in at least 2 of 3 trials and `original` passes in at most 1 of 3), the skill-load rate, mean tokens, cost per success, and the `no_verification` rate. It also includes a per-task table and a list of dropped tasks with reasons.
 
-### The stop gate (the end of milestone 1)
+### The stop gate (the end of milestone 1), pre-registered
 
-Milestone 2 goes ahead only if, on held-out tasks, **at least one weak model** has a `none` pass rate between 15% and 85% (there is headroom, and it is not hopeless) **and** GLM 5.3's pass rate exceeds it by at least 15 points (there is a gap worth closing). Otherwise we either retune task difficulty once on the dev set and re-measure, or stop and write up the finding.
+The gate is evaluated **per weak model**, on held-out tasks. A weak model qualifies if:
+- its `none` pass rate is between 15% and 85% (there is headroom, and it is not hopeless), **and**
+- GLM 5.3's pass rate exceeds it by at least 15 points as a point estimate, **and** the 95% paired bootstrap confidence interval for the gap (over tasks) has a lower bound above 0.
+
+Milestone 2 proceeds for the weak models that qualify. If neither qualifies, we get one planned second look: retune task difficulty on the dev set only, re-run the held-out baseline, and evaluate the gate again. The report states that this second look happened. After that, we stop and write up the finding.
+
+The gap includes the difference in thinking level (GLM 5.3 runs at `medium`, the flash models at `off`). This is the realistic deployment ceiling, and the report calls it "strong configuration versus weak configuration", not a pure model gap.
 
 The milestone 1 report also states the result that matters on its own: **does the original systematic-debugging skill help or hurt each flash model?**
 
@@ -213,6 +231,10 @@ The milestone 1 report also states the result that matters on its own: **does th
 - Unit tests for trace normalization (from a recorded real pi session fixture, scrubbed), grading rules, the bootstrap and config validation.
 - A `fake` adapter that applies `reference.patch` (should pass) or does nothing (should fail), used in an end-to-end test of run → grade → report with no API calls.
 - One real smoke run (1 task × 1 model × `none` × 1 trial) before any full round.
+
+## Interface for milestone 2 (defined now, built later)
+
+Distill will read **only** `runs/<experiment>/dev/`, joined by `run_id`: the normalized trace, `grade.json` (pass or fail, failure reasons, hidden-test results), and `diff.patch`. Milestone 2 adds `hforge export --split dev` to bundle these for the author model. It applies the same key scrubbing plus a secret-pattern scan before anything is sent to OpenRouter. Milestone 1 must produce these files in that layout.
 
 ## Left to the builder
 
@@ -232,6 +254,9 @@ The milestone 1 report also states the result that matters on its own: **does th
 - The ceiling filter runs on dev only. Held-out tasks are validated by patches, and GLM 5.3's held-out score is a fresh measurement.
 - The baseline runs on both splits, and milestone 2's Distill only ever sees dev traces.
 - Models are pinned by recording the served provider, not by enforcing one, for now.
+- The agent can see the API key in its environment. This is mitigated with a dedicated, credit-limited eval key and by scrubbing stored files, not by network egress filtering.
+- Hidden tests run on a clean tree that receives only the agent's source changes, with the collected-test count asserted.
+- The stop gate is pre-registered per weak model, and the gap's confidence interval must exclude zero.
 - Thinking levels: off for the flash models, medium for GLM 5.3.
 - Editing the repro test counts as a fail. Skipping verification is recorded, not failed.
 - Stop-gate thresholds of 15–85% headroom and a 15-point strong-weak gap.
