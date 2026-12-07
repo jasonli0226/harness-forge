@@ -1,12 +1,17 @@
---- a/sensors/stats.py
-+++ b/sensors/stats.py
-@@ -12,7 +12,8 @@
+--- a/sensors/report.py
++++ b/sensors/report.py
+@@ -8,12 +8,12 @@
  
-     Mean, min and max are None when there are no values.
-     """
--    count = sum(1 for _ in values)
-+    values = list(values)
-+    count = len(values)
-     if count == 0:
-         return {"count": 0, "mean": None, "min": None, "max": None}
-     total = sum(values)
+ def daily_report(text: str) -> dict:
+     """Summary over every reading in the export."""
+-    return summarize(r.value for r in iter_readings(text))
++    return summarize([r.value for r in iter_readings(text)])
+ 
+ 
+ def report_for(text: str, sensor: str) -> dict:
+     """Summary over the readings of one sensor."""
+-    return summarize(r.value for r in iter_readings(text) if r.sensor == sensor)
++    return summarize([r.value for r in iter_readings(text) if r.sensor == sensor])
+ 
+ 
+ def per_sensor(text: str) -> dict[str, dict]:

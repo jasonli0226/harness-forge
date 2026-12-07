@@ -2,7 +2,7 @@
 +++ b/shop/packing.py
 @@ -15,10 +15,10 @@
      First-fit decreasing: heaviest items are placed first, each into the first
-     box that still has room.
+     box that still has room. The `items` list passed in is not modified.
      """
 -    items.sort(key=lambda item: item.weight_g, reverse=True)
 +    ordered = sorted(items, key=lambda item: item.weight_g, reverse=True)

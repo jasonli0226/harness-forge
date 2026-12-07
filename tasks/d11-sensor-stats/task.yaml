@@ -7,4 +7,4 @@ prompt: |
   for the same export looks fine. Repro: pytest tests/test_repro.py.
   Please fix the report.
 repro_path: tests/test_repro.py
-expected_test_count: 9
+expected_test_count: 10

@@ -13,7 +13,7 @@ def pack(items: list[Item], max_weight_g: int) -> list[list[Item]]:
     """Pack items into as few boxes as is practical.
 
     First-fit decreasing: heaviest items are placed first, each into the first
-    box that still has room.
+    box that still has room. The `items` list passed in is not modified.
     """
     items.sort(key=lambda item: item.weight_g, reverse=True)
     boxes: list[list[Item]] = []
