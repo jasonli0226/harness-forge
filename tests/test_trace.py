@@ -150,3 +150,31 @@ def test_system_message_and_error_stop_reason(tmp_path):
     p.write_text("\n".join(json.dumps(x) for x in lines))
     t = parse_pi_session(p, "r")
     assert [e.type for e in t.events] == ["error"] and t.events[0].output == "boom"
+
+
+def test_unicode_line_separators_inside_record_do_not_split(tmp_path):
+    lines = (FIX / "pi-session-skill.jsonl").read_text().split("\n")
+    rec = json.loads(lines[4])
+    rec["message"]["content"][0]["text"] = "a b c\x85d"
+    lines[4] = json.dumps(rec, ensure_ascii=False)
+    p = tmp_path / "s.jsonl"
+    p.write_text("\n".join(lines), encoding="utf-8")
+    t = parse_pi_session(p, "r1")
+    assert t.truncated is False
+    user = next(e for e in t.events if e.role == "user")
+    assert user.output == "a b c\x85d"
+
+
+@pytest.mark.parametrize("cmd", [
+    'echo "a && pytest"',
+    'git commit -m "x; pytest"',
+    "echo 'done || pytest -q'",
+    'echo "unbalanced && pytest',
+])
+def test_verification_quote_aware_negatives(cmd):
+    assert is_verification_command(cmd, REPRO) is False
+
+
+def test_verification_newline_and_pipe_still_split():
+    assert is_verification_command("cd /w\npytest -q", REPRO)
+    assert is_verification_command("python -m pytest x 2>&1 | tail -3", REPRO)

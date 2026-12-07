@@ -15,7 +15,7 @@ EDIT_TOOLS = frozenset({"write", "edit"})
 SKILL_FILE = "SKILL.md"
 _PYTEST_PREFIXES = ("pytest", "python -m pytest", "python3 -m pytest", "uv run pytest")
 _ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=\S*$")
-_SEGMENT_SPLIT_RE = re.compile(r"&&|;|\|\||\n")
+_SEPARATOR_CHARS = ";&|\n"
 
 
 # --------------------------------------------------------------------------
@@ -23,7 +23,9 @@ _SEGMENT_SPLIT_RE = re.compile(r"&&|;|\|\||\n")
 # --------------------------------------------------------------------------
 
 def _read_entries(path: Path) -> tuple[list[dict[str, Any]], bool]:
-    lines = path.read_text(encoding="utf-8").splitlines()
+    # Split on "\n" only: str.splitlines also splits on U+2028/U+2029/\x85, which
+    # JS JSON.stringify leaves unescaped inside strings.
+    lines = path.read_text(encoding="utf-8").split("\n")
     while lines and not lines[-1].strip():
         lines.pop()
     entries: list[dict[str, Any]] = []
@@ -210,11 +212,7 @@ def _strip_prefixes(tokens: list[str]) -> list[str]:
     return tokens
 
 
-def _segment_is_verification(segment: str, repro_path: str) -> bool:
-    try:
-        tokens = shlex.split(segment)
-    except ValueError:
-        tokens = segment.split()
+def _tokens_are_verification(tokens: list[str], repro_path: str) -> bool:
     tokens = _strip_prefixes(tokens)
     if not tokens:
         return False
@@ -229,15 +227,33 @@ def _segment_is_verification(segment: str, repro_path: str) -> bool:
     return False
 
 
+def _split_segments(cmd: str) -> list[list[str]] | None:
+    """Quote-aware split on &&, ||, ;, |, & and newlines. None if quotes are unbalanced."""
+    lexer = shlex.shlex(cmd, posix=True, punctuation_chars=_SEPARATOR_CHARS + "()<>")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    segments: list[list[str]] = [[]]
+    try:
+        for tok in lexer:
+            if set(tok) <= set(_SEPARATOR_CHARS):
+                segments.append([])
+            else:
+                segments[-1].append(tok)
+    except ValueError:
+        return None
+    return segments
+
+
 def is_verification_command(cmd: str, repro_path: str) -> bool:
-    """True if any `&&`/`;`-chained segment (after stripping cd, VAR=val, timeout) runs tests."""
-    for segment in _SEGMENT_SPLIT_RE.split(cmd):
-        segment = segment.strip()
-        if not segment:
-            continue
-        if _segment_is_verification(segment, repro_path):
-            return True
-    return False
+    """True if any chained segment (after stripping cd, VAR=val, timeout) runs tests.
+
+    Quote-aware: operators inside quotes do not split. Unparseable quoting gives False.
+    """
+    segments = _split_segments(cmd)
+    if segments is None:
+        return False
+    return any(_tokens_are_verification(seg, repro_path) for seg in segments)
 
 
 def no_verification(trace: Trace, repro_path: str) -> bool:
