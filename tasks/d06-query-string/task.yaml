@@ -1,0 +1,10 @@
+id: d06-query-string
+split: dev
+category: parsing_encoding
+prompt: |
+  Searches containing an ampersand are broken. A request for
+  /search?q=fish%26chips&page=2 ends up searching for "fish" and an extra
+  "chips" parameter appears in the query dict. The client is encoding the & correctly
+  as %26, so this looks like our side. Repro: pytest tests/test_repro.py. Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 12

@@ -1,0 +1,10 @@
+id: d04-feature-flags
+split: dev
+category: state_caching
+prompt: |
+  Our 50% rollout of new-checkout isn't splitting users at all: whoever gets
+  checked first decides the answer for everyone after. bob should have the flag and
+  alice shouldn't, but once bob has been checked alice gets it too.
+  Repro: pytest tests/test_repro.py. Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 9

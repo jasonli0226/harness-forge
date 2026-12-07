@@ -1,0 +1,20 @@
+--- a/warehouse/stock.py
++++ b/warehouse/stock.py
+@@ -31,9 +31,14 @@
+         if order_id in self._reservations:
+             raise DuplicateOrder(order_id)
+         taken: list[Line] = []
+-        for sku, qty in lines:
+-            self._take(sku, qty)
+-            taken.append((sku, qty))
++        try:
++            for sku, qty in lines:
++                self._take(sku, qty)
++                taken.append((sku, qty))
++        except Exception:
++            for sku, qty in taken:
++                self._on_hand[sku] += qty
++            raise
+         self._reservations[order_id] = taken
+ 
+     def release(self, order_id: str) -> None:

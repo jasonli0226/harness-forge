@@ -1,0 +1,11 @@
+--- a/sensors/report.py
++++ b/sensors/report.py
+@@ -8,7 +8,7 @@
+ 
+ def daily_report(text: str) -> dict:
+     """Summary over every reading in the export."""
+-    return summarize(r.value for r in iter_readings(text))
++    return summarize([r.value for r in iter_readings(text)])
+ 
+ 
+ def report_for(text: str, sensor: str) -> dict:

@@ -1,0 +1,10 @@
+id: d02-room-booking
+split: dev
+category: off_by_one
+prompt: |
+  People can't book a meeting room straight after someone else's meeting. If Orion
+  is booked 09:00-10:00, booking it 10:00-11:00 fails with a BookingConflict even
+  though the first meeting is over by then. Repro: pytest tests/test_repro.py
+  Please fix this.
+repro_path: tests/test_repro.py
+expected_test_count: 9

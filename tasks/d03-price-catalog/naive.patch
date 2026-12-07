@@ -1,0 +1,11 @@
+--- a/catalog/pricing.py
++++ b/catalog/pricing.py
+@@ -46,7 +46,7 @@
+         if base_price < 0:
+             raise ValueError("price cannot be negative")
+         self._product(sku).base_price = base_price
+-        self._invalidate(sku)
++        self._cache.pop((sku, 1), None)
+ 
+     def add_tier(self, sku: str, min_qty: int, pct_off: int) -> None:
+         if not 0 <= pct_off <= PERCENT:

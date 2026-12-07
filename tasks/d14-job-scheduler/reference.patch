@@ -1,0 +1,13 @@
+--- a/jobs/scheduler.py
++++ b/jobs/scheduler.py
+@@ -58,7 +58,9 @@
+                 job.errors.append(f"{type(exc).__name__}: {exc}")
+             job.runs += 1
+             ran.append(job.name)
+-            job.next_run = now + job.interval
++            job.next_run += job.interval
++            while job.next_run <= now:
++                job.next_run += job.interval
+             self._push(job)
+         return ran
+ 

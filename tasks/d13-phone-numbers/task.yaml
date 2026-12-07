@@ -1,0 +1,10 @@
+id: d13-phone-numbers
+split: dev
+category: regression
+prompt: |
+  Since the 2.1.0 release our sign-up form rejects international phone numbers.
+  normalize("+44 20 7946 0958") now raises InvalidNumber; it used to return
+  +442079460958. Domestic numbers still work. Repro: pytest tests/test_repro.py.
+  Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 11

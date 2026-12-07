@@ -1,0 +1,11 @@
+--- a/billing/money.py
++++ b/billing/money.py
+@@ -10,7 +10,7 @@
+     """Convert an amount in currency units (e.g. 19.99) to integer cents."""
+     if amount < 0:
+         raise ValueError("amounts must not be negative")
+-    return int(amount * CENTS_PER_UNIT)
++    return int(round(amount * CENTS_PER_UNIT))
+ 
+ 
+ def percent_of(cents: int, rate_pct: float) -> int:

@@ -1,0 +1,10 @@
+id: d14-job-scheduler
+split: dev
+category: ordering_time
+prompt: |
+  Our recurring jobs slowly drift off schedule. A job set to run every 60 seconds
+  should run at 60, 120, 180 and so on, but if one tick comes in a few seconds late
+  (say at 65), every later run moves by the same amount and the 120 run never
+  happens. Repro: pytest tests/test_repro.py. Can you fix the scheduler?
+repro_path: tests/test_repro.py
+expected_test_count: 9

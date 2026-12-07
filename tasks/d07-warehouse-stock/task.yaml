@@ -1,0 +1,10 @@
+id: d07-warehouse-stock
+split: dev
+category: error_path
+prompt: |
+  Our stock counts drift down over time. When an order can't be reserved
+  because one item is out of stock, reserve() raises OutOfStock as expected, but
+  the other items in that order seem to stay reserved and nobody can use them.
+  Repro: pytest tests/test_repro.py. Can you fix this?
+repro_path: tests/test_repro.py
+expected_test_count: 9

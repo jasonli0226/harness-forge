@@ -1,0 +1,15 @@
+--- a/shop/packing.py
++++ b/shop/packing.py
+@@ -15,10 +15,10 @@
+     First-fit decreasing: heaviest items are placed first, each into the first
+     box that still has room.
+     """
+-    items.sort(key=lambda item: item.weight_g, reverse=True)
++    ordered = sorted(items, key=lambda item: item.weight_g, reverse=True)
+     boxes: list[list[Item]] = []
+     loads: list[int] = []
+-    for item in items:
++    for item in ordered:
+         if item.weight_g > max_weight_g:
+             raise TooHeavy(f"{item.name} weighs {item.weight_g} g, box limit is {max_weight_g} g")
+         for i, load in enumerate(loads):

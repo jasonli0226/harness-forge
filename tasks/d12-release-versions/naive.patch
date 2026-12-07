@@ -1,0 +1,8 @@
+--- a/versions/parse.py
++++ b/versions/parse.py
+@@ -38,4 +38,4 @@
+ 
+ def sort_key(version: Version) -> tuple:
+     """Key that orders versions from oldest to newest."""
+-    return (version.major, version.minor, version.patch, version.pre)
++    return (version.major, version.minor, version.patch)

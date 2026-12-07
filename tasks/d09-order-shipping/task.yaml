@@ -1,0 +1,10 @@
+id: d09-order-shipping
+split: dev
+category: distant_symptom
+prompt: |
+  The warehouse says packing slips list items in a random-looking order instead of
+  the order the customer added them, and pickers keep mixing up lines. It seems to
+  happen on orders where we've shown a shipping price at checkout. Repro: pytest
+  tests/test_repro.py. Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 8

@@ -1,0 +1,12 @@
+--- a/phones/normalize.py
++++ b/phones/normalize.py
+@@ -22,7 +22,8 @@
+ 
+ def _clean(raw: str) -> str:
+     """Drop the punctuation people type between digits."""
+-    return re.sub(r"\D", "", raw)
++    plus = "+" if raw.startswith("+") else ""
++    return plus + re.sub(r"\D", "", raw)
+ 
+ 
+ def normalize(raw: str, country: str = DEFAULT_COUNTRY) -> str:

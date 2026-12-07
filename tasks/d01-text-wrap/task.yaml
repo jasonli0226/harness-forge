@@ -1,0 +1,10 @@
+id: d01-text-wrap
+split: dev
+category: off_by_one
+prompt: |
+  Our text wrapper keeps pushing words onto a new line even when they would fit.
+  wrap("hello world", 11) should come back as a single line, since the text is
+  exactly 11 characters, but I get two lines. Repro: pytest tests/test_repro.py.
+  Can you track this down and fix it?
+repro_path: tests/test_repro.py
+expected_test_count: 10

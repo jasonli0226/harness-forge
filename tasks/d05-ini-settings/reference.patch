@@ -1,0 +1,29 @@
+--- a/settings/parser.py
++++ b/settings/parser.py
+@@ -12,7 +12,7 @@
+ 
+ from __future__ import annotations
+ 
+-from settings.values import coerce
++from settings.values import QUOTES, coerce
+ 
+ COMMENT = "#"
+ GLOBAL_SECTION = ""
+@@ -26,7 +26,16 @@
+ 
+ def strip_comment(line: str) -> str:
+     """Remove a trailing comment from a line."""
+-    return line.split(COMMENT, 1)[0]
++    quote = None
++    for i, ch in enumerate(line):
++        if quote is not None:
++            if ch == quote:
++                quote = None
++        elif ch in QUOTES:
++            quote = ch
++        elif ch == COMMENT:
++            return line[:i]
++    return line
+ 
+ 
+ def loads(text: str) -> dict[str, dict[str, object]]:

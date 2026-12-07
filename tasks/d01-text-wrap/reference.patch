@@ -1,0 +1,11 @@
+--- a/wraptext/core.py
++++ b/wraptext/core.py
+@@ -30,7 +30,7 @@
+         for piece in _pieces(word, width):
+             if not current:
+                 current = piece
+-            elif len(current) + 1 + len(piece) < width:
++            elif len(current) + 1 + len(piece) <= width:
+                 current = f"{current} {piece}"
+             else:
+                 lines.append(current)

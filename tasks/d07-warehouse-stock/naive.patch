@@ -1,0 +1,12 @@
+--- a/warehouse/stock.py
++++ b/warehouse/stock.py
+@@ -30,6 +30,9 @@
+     def reserve(self, order_id: str, lines: list[Line]) -> None:
+         if order_id in self._reservations:
+             raise DuplicateOrder(order_id)
++        for sku, qty in lines:
++            if self.available(sku) < qty:
++                raise OutOfStock(sku, qty, self.available(sku))
+         taken: list[Line] = []
+         for sku, qty in lines:
+             self._take(sku, qty)

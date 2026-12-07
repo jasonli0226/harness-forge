@@ -1,0 +1,11 @@
+--- a/shop/shipping.py
++++ b/shop/shipping.py
+@@ -19,7 +19,7 @@
+ 
+ def quote(order: Order) -> int:
+     """Shipping cost in cents for the whole order."""
+-    boxes = pack(order.lines, BOX_LIMIT_G)
++    boxes = pack(list(order.lines), BOX_LIMIT_G)
+     return sum(box_cost(box) for box in boxes)
+ 
+ 

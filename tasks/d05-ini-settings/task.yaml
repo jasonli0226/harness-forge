@@ -1,0 +1,9 @@
+id: d05-ini-settings
+split: dev
+category: parsing_encoding
+prompt: |
+  Colour values in our settings files come out mangled. With `color = "#ff8800"`
+  under [theme], loads() gives me a lone double-quote character instead of
+  #ff8800. Repro: pytest tests/test_repro.py. Can you fix the parser?
+repro_path: tests/test_repro.py
+expected_test_count: 9

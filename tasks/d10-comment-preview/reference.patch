@@ -1,0 +1,11 @@
+--- a/comments/preview.py
++++ b/comments/preview.py
+@@ -18,7 +18,7 @@
+     text = collapse_whitespace(comment)
+     if not text:
+         return EMPTY_PREVIEW
+-    body = truncate(escape_html(text), limit)
++    body = escape_html(truncate(text, limit))
+     return PREVIEW_TEMPLATE.format(body=body)
+ 
+ 

@@ -1,0 +1,9 @@
+id: d08-invoice-totals
+split: dev
+category: distant_symptom
+prompt: |
+  A customer complained that their invoice total is a few cents short. Three
+  Widgets at 19.99 should come to $59.97, but Invoice.total_display() shows $59.94.
+  Repro: pytest tests/test_repro.py. Please find out what's going on and fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 12

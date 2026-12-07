@@ -1,0 +1,10 @@
+id: d03-price-catalog
+split: dev
+category: state_caching
+prompt: |
+  Price updates in our catalog don't seem to stick. After I call
+  set_base_price("MUG-01", 1200), unit_price("MUG-01") still returns the old 1000
+  in the same process; it only shows the new price after a restart.
+  Repro: pytest tests/test_repro.py. Could you find out why and fix it?
+repro_path: tests/test_repro.py
+expected_test_count: 9
