@@ -86,6 +86,8 @@ The eval runner is the reusable core. Every later phase and pilot depends on it.
 
 ## Result (milestone 1, 2026-12-10)
 
+> **Status: superseded, re-run in progress.** The numbers below come from the first (v1) run, which was graded with an `edited_tests` artifact: the prompt's repro command could not import the task package, and the rule was broader than the spec. Commit 68c21c9 fixed both. The ceiling re-run (v2) passed 42/42 and its report is updated. The baseline re-run (v2) was paused at 88/612 graded runs and will resume with the same command. This section will be rewritten from the v2 numbers. Until then, `reports/2026-12-10-m1-baseline.md` is the v1 report.
+
 Reports: `reports/2026-12-10-m1-ceiling-dev.md` and `reports/2026-12-10-m1-baseline.md`. The baseline ran 612 runs (34 tasks × 3 trials × 3 models × 2 conditions), and all 612 were graded.
 
 - **Ceiling admission (dev).** GLM 5.3 passed 39/42 dev runs (92.9%). Every dev task was at 2/3 or above: d01, d11 and d14 at 2/3, the rest at 3/3. No dev task was below the 2/3 bar, so none were dropped or rewritten.

@@ -1,7 +1,7 @@
 # Experiment report: m1-ceiling-dev
 
-- date: 2026-12-09T16:36:42.068867+00:00
-- git SHA: 2bfa2f3fcbe6d54d28a360bef8984ba550e5665a
+- date: 2026-12-09T17:36:29.456115+00:00
+- git SHA: 68c21c914b5f9c2394dade20f60074d08f02c048
 - models:
   - z-ai/glm-5.3 (role ceiling, thinking configured high, est cost $0.0063/run): providers served openrouter; thinking served high
 
@@ -11,7 +11,7 @@
 
 | model | condition | runs | pass rate | CI of original − none | regressions | skill-load | no_verification | mean tokens | cost/success | agent_error+timeout | branch |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| z-ai/glm-5.3 | none | 42 | 92.9% | — | — | 0.0% | 0.0% | 3227 | $0.0048 | 0.0% | 0.0% |
+| z-ai/glm-5.3 | none | 42 | 100.0% | — | — | 0.0% | 0.0% | 2994 | $0.0044 | 0.0% | 0.0% |
 
 ### heldout
 
@@ -36,7 +36,7 @@ No flags raised.
 
 | task | z-ai/glm-5.3 / none |
 |---|---|
-| d01-text-wrap | 2/3 |
+| d01-text-wrap | 3/3 |
 | d02-room-booking | 3/3 |
 | d03-price-catalog | 3/3 |
 | d04-feature-flags | 3/3 |
@@ -46,10 +46,10 @@ No flags raised.
 | d08-invoice-totals | 3/3 |
 | d09-order-shipping | 3/3 |
 | d10-comment-preview | 3/3 |
-| d11-sensor-stats | 2/3 |
+| d11-sensor-stats | 3/3 |
 | d12-release-versions | 3/3 |
 | d13-phone-numbers | 3/3 |
-| d14-job-scheduler | 2/3 |
+| d14-job-scheduler | 3/3 |
 
 ### heldout
 
