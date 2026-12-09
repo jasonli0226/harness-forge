@@ -164,12 +164,16 @@ def test_gate_uses_common_task_set():
 
 
 def test_gate_common_set_headroom_ok_only_on_common():
-    # whole weak rate is 0.9 (no headroom) but on the common tasks it is 0.5
-    weak = [g(f"t{i}", W1, "none", i >= 5 or i < 0) for i in range(10)]
+    # whole weak rate is 0.75 (15/20), but on the 10 common tasks it is 0.5
+    weak = [g(f"t{i}", W1, "none", i >= 5) for i in range(10)]
     weak += [g(f"u{i}", W1, "none", True) for i in range(10)]
     ceil = [g(f"t{i}", CEIL, "none", True) for i in range(10)]
     r = stop_gate(ceil + weak, meta())[W1]
     assert r["weak_rate"] == pytest.approx(0.5) and r["headroom_ok"] and r["qualifies"]
+    assert r["n_paired"] == 10
+    gate = render_markdown(ceil + weak, [], meta()).split("## Stop gate")[1].split("## Flags")[0]
+    assert "weak none rate (paired tasks)" in gate and "paired set" in gate
+    assert "| paired tasks |" in gate and f"| {W1} | 10 |" in gate
 
 
 def test_est_cost_none_renders_na():

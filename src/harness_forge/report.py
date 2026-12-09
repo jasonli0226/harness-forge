@@ -131,7 +131,7 @@ def stop_gate(grades, meta) -> dict[str, dict[str, Any]]:
                 {t: ceil_fracs[t] for t in common}, {t: weak[t] for t in common})
         qualifies = bool(ceiling and headroom and gap >= GAP_MIN - FRAC_EPS and gap_lo > 0)
         result[m["id"]] = {"headroom_ok": headroom, "gap": gap, "gap_lo": gap_lo,
-                           "qualifies": qualifies, "weak_rate": rate,
+                           "qualifies": qualifies, "weak_rate": rate, "n_paired": len(common),
                            "ceiling_rate": _mean(ceil_fracs[t] for t in common) if ceiling and common else math.nan}
     return result
 
@@ -239,15 +239,18 @@ def _main_tables(grades, meta) -> list[str]:
 
 def _gate_section(grades, meta) -> list[str]:
     lines = ["## Stop gate", "", f"Note: {_gate_note(meta)}.", "",
-             "Evaluated on the held-out split, condition `none`, per weak model.", ""]
+             "Evaluated on the held-out split, condition `none`, per weak model, over the "
+             "tasks shared with the ceiling model (paired set); rates may differ from the "
+             "main table, which covers all tasks.", ""]
     if _ceiling(meta) is None:
         return lines + [f"{NO_CEILING}; no weak model qualifies.", ""]
     res = stop_gate(grades, meta)
-    rows = [[m, _pct(r["weak_rate"]), _pct(r["ceiling_rate"]), "yes" if r["headroom_ok"] else "no",
+    rows = [[m, str(r["n_paired"]), _pct(r["weak_rate"]), _pct(r["ceiling_rate"]), "yes" if r["headroom_ok"] else "no",
              _num(r["gap"]) if math.isnan(r["gap"]) else f"{r['gap'] * 100:+.1f} pts",
              NA if math.isnan(r["gap_lo"]) else f"{r['gap_lo'] * 100:+.1f} pts",
              "QUALIFIES" if r["qualifies"] else "does not qualify"] for m, r in res.items()]
-    return lines + _table(["weak model", "weak none rate", "ceiling none rate",
+    return lines + _table(["weak model", "paired tasks", "weak none rate (paired tasks)",
+                           "ceiling none rate (paired tasks)",
                            "headroom 15-85%", "gap", "gap CI lower bound", "result"], rows) + [""]
 
 
