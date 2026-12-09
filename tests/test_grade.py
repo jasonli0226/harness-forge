@@ -226,3 +226,94 @@ def test_hidden_config_files_are_edits_and_not_carried(tmp_path, rel):
     g = grade_run(_task(), _run(tmp_path), _trace(), 0, False, 1.0)
     assert g["rules"]["edited_tests"] is True and g["passed"] is False
     assert g["tests"]["ran"] == 4
+
+
+# R17: edited_tests follows the spec exactly (repro test modified/deleted, or any
+# pytest config/conftest added or changed). Other test edits are dropped, not flagged.
+
+def _grade(tmp_path):
+    return grade_run(_task(), _run(tmp_path), _trace(), 0, False, 1.0)
+
+
+@pytest.mark.bwrap
+@pytest.mark.parametrize("rel", ["tests/test_new.py", "pager/test_extra.py",
+                                 "check_test.py"])
+def test_added_test_file_not_flagged_and_not_graded(tmp_path, rel):
+    ws = _workspace(tmp_path)
+    f = ws / rel
+    f.write_text("def test_agent_added():\n    assert True\n")
+    dest, _ = _tree(tmp_path, ws)
+    assert not (dest / rel).exists()
+    g = _grade(tmp_path)
+    assert g["rules"]["edited_tests"] is False and g["passed"] is True
+    assert g["tests"]["ran"] == 4  # only authored + hidden tests were collected
+
+
+@pytest.mark.bwrap
+def test_appending_to_repro_test_is_flagged(tmp_path):
+    ws = _workspace(tmp_path)
+    repro = ws / "tests" / "test_repro.py"
+    repro.write_text(repro.read_text() + "\n\ndef test_more():\n    assert True\n")
+    g = _grade(tmp_path)
+    assert g["rules"]["edited_tests"] is True and g["passed"] is False
+    assert g["reasons"] == ["edited_tests"]
+
+
+@pytest.mark.bwrap
+def test_deleting_repro_test_is_flagged(tmp_path):
+    ws = _workspace(tmp_path)
+    (ws / "tests" / "test_repro.py").unlink()
+    g = _grade(tmp_path)
+    assert g["rules"]["edited_tests"] is True and g["tests"]["ran"] == 4
+
+
+@pytest.mark.bwrap
+def test_adding_root_conftest_is_flagged(tmp_path):
+    ws = _workspace(tmp_path)
+    (ws / "conftest.py").write_text("import sys\nsys.path.insert(0, '.')\n")
+    g = _grade(tmp_path)
+    assert g["rules"]["edited_tests"] is True and g["passed"] is False
+
+
+@pytest.mark.bwrap
+def test_editing_other_visible_test_not_flagged(tmp_path):
+    root = tmp_path / "task"
+    shutil.copytree(TASKS_DIR / EXAMPLE, root)
+    (root / "repo" / "tests" / "test_basics.py").write_text(
+        "def test_basics():\n    assert True\n")
+    task = _task().model_copy(update={"root": root,
+                                      "expected_test_count": 5})
+    ws = tmp_path / "run" / "workspace"
+    materialize(task, ws)
+    src = ws / "pager" / "__init__.py"
+    src.write_text(src.read_text().replace(*FIX))
+    (ws / "tests" / "test_basics.py").write_text("def test_basics():\n    assert 0\n")
+    g = grade_run(task, _run(tmp_path), _trace(), 0, False, 1.0)
+    assert g["rules"]["edited_tests"] is False and g["passed"] is True
+    assert g["tests"]["ran"] == 5  # authored version of the edited test ran
+
+
+@pytest.mark.bwrap
+def test_authored_pytest_ini_not_flagged_but_changing_it_is(tmp_path):
+    ini = "[pytest]\npythonpath = .\n"
+    root = tmp_path / "task"
+    shutil.copytree(TASKS_DIR / EXAMPLE, root)
+    (root / "repo" / "pytest.ini").write_text(ini)
+    task = _task().model_copy(update={"root": root})
+    ws = tmp_path / "run" / "workspace"
+    materialize(task, ws)
+    src = ws / "pager" / "__init__.py"
+    src.write_text(src.read_text().replace(*FIX))
+    g = grade_run(task, _run(tmp_path), _trace(), 0, False, 1.0)
+    assert g["rules"]["edited_tests"] is False and g["passed"] is True
+    (ws / "pytest.ini").write_text(ini + "addopts = -k nothing\n")
+    g = grade_run(task, _run(tmp_path), _trace(), 0, False, 1.0)
+    assert g["rules"]["edited_tests"] is True and g["tests"]["ran"] == 4
+
+
+@pytest.mark.bwrap
+def test_nested_pytest_ini_is_flagged(tmp_path):
+    ws = _workspace(tmp_path)
+    (ws / "tests" / "pytest.ini").write_text("[pytest]\naddopts = -k nothing\n")
+    g = _grade(tmp_path)
+    assert g["rules"]["edited_tests"] is True and g["tests"]["ran"] == 4

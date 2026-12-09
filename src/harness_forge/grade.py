@@ -17,13 +17,22 @@ from harness_forge.tasks import PytestResult, Task, run_pytest
 from harness_forge.trace import no_verification, skill_loaded
 
 __all__ = [
-    "TEST_CONFIG_PATTERNS", "Changes", "changed_files", "build_grading_tree", "grade_run",
+    "Changes", "changed_files", "build_grading_tree", "edited_tests",
+    "grade_run",
 ]
 
-TEST_CONFIG_PATTERNS = (
-    "tests/**", "**/conftest*.py", "pytest.ini", ".pytest.ini", "pytest.toml",
-    ".pytest.toml", "setup.cfg", "tox.ini", "pyproject.toml",
+# Pytest configuration and conftest files, matched by file name anywhere in the tree.
+# Changing any of these is an `edited_tests` violation (spec: "added or changed any
+# pytest configuration or conftest"). pyproject.toml only counts when its pytest
+# tables change.
+PYTEST_CONFIG_NAMES = (
+    "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "setup.cfg", "tox.ini",
 )
+CONFTEST_PATTERN = "conftest*.py"
+# Paths never carried into the grading tree, so the grader runs only the authored
+# repo tests plus hidden/ (agent-added or edited tests are dropped, not flagged).
+TEST_FILE_PATTERNS = ("test_*.py", "*_test.py")
+TESTS_DIR_PREFIX = "tests/"
 PYPROJECT = "pyproject.toml"
 MAX_PYTEST_TIMEOUT_S = 300
 IGNORED_DIRS = ("__pycache__", ".pytest_cache")
@@ -92,16 +101,18 @@ def changed_files(original: Path, workspace: Path) -> Changes:
     )
 
 
-def _matches(rel: str, pattern: str) -> bool:
-    if pattern.startswith("**/"):
-        return fnmatchcase(PurePosixPath(rel).name, pattern[3:])
-    if pattern.endswith("/**"):
-        return rel.startswith(pattern[:-2])
-    return rel == pattern
+def _name(rel: str) -> str:
+    return PurePosixPath(rel).name
 
 
-def _is_test_config_path(rel: str) -> bool:
-    return any(_matches(rel, pat) for pat in TEST_CONFIG_PATTERNS)
+def _is_pytest_config_name(rel: str) -> bool:
+    name = _name(rel)
+    return name in PYTEST_CONFIG_NAMES or fnmatchcase(name, CONFTEST_PATTERN)
+
+
+def _is_test_file(rel: str) -> bool:
+    return rel.startswith(TESTS_DIR_PREFIX) or any(
+        fnmatchcase(_name(rel), pat) for pat in TEST_FILE_PATTERNS)
 
 
 def _pytest_tables(path: Path) -> dict[str, Any] | None:
@@ -117,15 +128,31 @@ def _pytest_tables(path: Path) -> dict[str, Any] | None:
     return {k: v for k, v in tool.items() if k.startswith("pytest")}
 
 
-def _pyproject_pytest_changed(original: Path, workspace: Path) -> bool:
-    new = _pytest_tables(workspace / PYPROJECT)
-    return new is None or new != _pytest_tables(original / PYPROJECT)
+def _pyproject_pytest_changed(rel: str, original: Path, workspace: Path) -> bool:
+    new = _pytest_tables(workspace / rel)
+    return new is None or new != _pytest_tables(original / rel)
 
 
-def _is_test_config_edit(rel: str, original: Path, workspace: Path) -> bool:
-    if rel == PYPROJECT:
-        return _pyproject_pytest_changed(original, workspace)
-    return _is_test_config_path(rel)
+def _is_config_edit(rel: str, original: Path, workspace: Path) -> bool:
+    """A changed path that is pytest configuration or a conftest."""
+    if _name(rel) == PYPROJECT:
+        return _pyproject_pytest_changed(rel, original, workspace)
+    return _is_pytest_config_name(rel)
+
+
+def _not_carried(rel: str, original: Path, workspace: Path) -> bool:
+    """Changes kept out of the grading tree: any test file or pytest config."""
+    return _is_test_file(rel) or _is_config_edit(rel, original, workspace)
+
+
+def edited_tests(task: Task, changes: Changes, workspace: Path) -> bool:
+    """Spec rule: the visible repro test was modified or deleted, or any pytest
+    configuration or conftest was added or changed. Adding new tests does not count."""
+    original = task.root / "repo"
+    repro = PurePosixPath(task.repro_path).as_posix()
+    if repro in changes.modified or repro in changes.deleted:
+        return True
+    return any(_is_config_edit(p, original, workspace) for p in changes.all_paths())
 
 
 def _remove_node(path: Path) -> None:
@@ -177,7 +204,7 @@ def build_grading_tree(task: Task, workspace: Path, dest: Path) -> Changes:
     changes = changed_files(original, workspace)
     shutil.copytree(original, dest, dirs_exist_ok=True)
     carried = [p for p in changes.all_paths()
-               if not _is_test_config_edit(p, original, workspace)]
+               if not _not_carried(p, original, workspace)]
     for rel in carried:
         if rel in changes.deleted:
             _remove_node(dest / rel)
@@ -209,9 +236,7 @@ def _grade_tree(task: Task, run: RunSpec) -> tuple[PytestResult | None, bool]:
     try:
         tree = tmp / "tree"
         changes = build_grading_tree(task, run.workspace, tree)
-        original = task.root / "repo"
-        edited = any(_is_test_config_edit(p, original, run.workspace)
-                     for p in changes.all_paths())
+        edited = edited_tests(task, changes, run.workspace)
         timeout = min(task.timeout_s or run.timeout_s, MAX_PYTEST_TIMEOUT_S)
         return run_pytest(tree, timeout_s=timeout), edited
     finally:
