@@ -1,0 +1,10 @@
+name: m1-ceiling-dev
+agent: pi
+split: dev
+trials: 3
+timeout_s: 600
+parallel: 4
+budget_usd: 3
+models:
+  - { id: z-ai/glm-5.3, thinking: medium, role: ceiling, est_cost_usd: 0.0063 }
+conditions: [none]

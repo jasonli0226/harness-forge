@@ -151,3 +151,27 @@ Categories: `off_by_one`, `state_caching`, `parsing_encoding`, `error_path`,
 ## License
 
 MIT.
+
+## Setup for a real run
+
+1. Install dependencies: `uv sync`.
+2. Install `bwrap` (bubblewrap), for example `sudo apt install bubblewrap`. Every
+   agent run executes inside it.
+3. Create a dedicated, credit-limited OpenRouter key and export it. Agents can
+   read their environment, so never reuse a personal key:
+
+   ```sh
+   export OPENROUTER_API_KEY=sk-or-...
+   ```
+
+4. Run the three commands:
+
+   ```sh
+   uv run hforge tasks check                   # validate the 34 tasks
+   uv run hforge run experiments/m1-smoke.yaml # add --dry-run to see the estimate only
+   uv run hforge report runs/m1-smoke          # aggregate the graded runs
+   ```
+
+Experiments live in `experiments/`: `m1-smoke` (one task, about $0.02),
+`m1-ceiling-dev` (ceiling model on the dev split) and `m1-baseline` (the full
+spec). An optional `tasks:` list restricts a run to specific task ids.
