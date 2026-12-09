@@ -130,6 +130,15 @@ def test_plan_lite_not_supported(tmp_path):
         plan_runs(_cfg(conditions=["lite"]), tasks, tmp_path / "runs")
 
 
+def test_plan_runs_resolves_relative_runs_root(tmp_path, monkeypatch):
+    tasks = load_tasks(_tasks_dir(tmp_path), "dev")
+    monkeypatch.chdir(tmp_path)
+    run = plan_runs(_cfg(), tasks, Path("runs"))[0][0]
+    # a relative --session-dir would be created under the agent's cwd inside the sandbox
+    assert run.run_dir.is_absolute() and run.workspace.is_absolute()
+    assert run.run_dir.parent.parent == (tmp_path / "runs" / "exp").resolve()
+
+
 def test_split_all_runs_dev_then_heldout(tmp_path):
     tasks_dir = _tasks_dir(tmp_path, ids=("a_held", "b_dev"))
     data = yaml.safe_load((tasks_dir / "a_held" / "task.yaml").read_text())
@@ -139,6 +148,26 @@ def test_split_all_runs_dev_then_heldout(tmp_path):
     assert [t.id for t in tasks] == ["b_dev", "a_held"]
     groups = plan_runs(_cfg(split="all"), tasks, tmp_path / "runs")
     assert groups[1][0].run_dir.parent.name == "heldout"
+
+
+def test_load_split_tasks_allowlist(tmp_path):
+    tasks_dir = _tasks_dir(tmp_path, ids=("a", "b", "c"))
+    assert [t.id for t in runner.load_split_tasks(tasks_dir, "dev", ["c", "a"])] == ["a", "c"]
+    with pytest.raises(ValueError, match="unknown task id.*nope"):
+        runner.load_split_tasks(tasks_dir, "dev", ["a", "nope"])
+
+
+def test_cli_dry_run_unknown_allowlisted_task(tmp_path, capsys):
+    tasks_dir = _tasks_dir(tmp_path)
+    exp = tmp_path / "exp.yaml"
+    exp.write_text(yaml.safe_dump({
+        "name": "x", "agent": "fake", "split": "dev", "trials": 1, "budget_usd": 1,
+        "models": [{"id": MODEL, "thinking": "off"}], "conditions": ["none"],
+        "tasks": ["nope"]}))
+    rc = main(["run", str(exp), "--dry-run", "--tasks-dir", str(tasks_dir),
+               "--runs-dir", str(tmp_path / "runs")])
+    assert rc != 0
+    assert "nope" in capsys.readouterr().err
 
 
 @pytest.mark.bwrap

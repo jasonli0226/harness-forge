@@ -82,10 +82,23 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def load_split_tasks(tasks_dir: Path, split: str) -> list[Task]:
-    """Active tasks of `split`; for 'all', the dev tasks then the heldout tasks."""
+def load_split_tasks(
+    tasks_dir: Path, split: str, only: list[str] | None = None,
+) -> list[Task]:
+    """Active tasks of `split`; for 'all', the dev tasks then the heldout tasks.
+
+    `only` is an allowlist of task ids (split order is kept); an id that is not an
+    active task of the split raises ValueError.
+    """
     splits = SPLIT_ORDER if split == "all" else (split,)
-    return [t for s in splits for t in load_tasks(tasks_dir, s)]
+    tasks = [t for s in splits for t in load_tasks(tasks_dir, s)]
+    if only is None:
+        return tasks
+    unknown = sorted(set(only) - {t.id for t in tasks})
+    if unknown:
+        raise ValueError(f"unknown task id(s) in tasks allowlist for split {split!r}: "
+                         + ", ".join(unknown))
+    return [t for t in tasks if t.id in set(only)]
 
 
 def _skill_dir(condition: str, skill_dir: Path) -> Path | None:
@@ -100,7 +113,7 @@ def _group(cfg: ExperimentConfig, task: Task, runs_root: Path, skill_dir: Path) 
         for condition in cfg.conditions:
             for trial in range(1, cfg.trials + 1):
                 run_id = make_run_id(task.id, model.id, condition, trial)
-                run_dir = Path(runs_root) / cfg.name / task.split / run_id
+                run_dir = Path(runs_root).resolve() / cfg.name / task.split / run_id
                 group.append(RunSpec(
                     run_id=run_id, experiment=cfg.name, split=task.split, task_id=task.id,
                     model_id=model.id, thinking=model.thinking, condition=condition,
@@ -392,7 +405,7 @@ def run_experiment(
     """Run every pending run of `cfg`, one task group at a time, within the budget."""
     if adapter.needs_network and not os.environ.get(KEY_ENV):
         raise RuntimeError(f"{KEY_ENV} is not set; the {adapter.name} adapter needs it")
-    tasks = load_split_tasks(tasks_dir, cfg.split)
+    tasks = load_split_tasks(tasks_dir, cfg.split, cfg.tasks)
     by_id = {t.id: t for t in tasks}
     groups = plan_runs(cfg, tasks, runs_root, skill_dir=skill_dir)
     estimate = preflight(cfg, groups)
