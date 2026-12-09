@@ -50,6 +50,7 @@ class ExperimentConfig(BaseModel):
     seed: int = 0
     models: list[ModelSpec] = Field(min_length=1)
     conditions: list[Condition] = Field(min_length=1)
+    tasks: list[str] | None = Field(default=None, min_length=1)  # allowlist; None = whole split
 
 
 def load_experiment(path: Path) -> ExperimentConfig:

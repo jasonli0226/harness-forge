@@ -96,7 +96,12 @@ def _run(experiment: Path, dry_run: bool, tasks_dir: Path, runs_dir: Path,
 
     cfg = load_experiment(experiment)
     if dry_run:
-        return _dry_run(cfg, plan_runs(cfg, load_split_tasks(tasks_dir, cfg.split), runs_dir))
+        try:
+            tasks = load_split_tasks(tasks_dir, cfg.split, cfg.tasks)
+        except ValueError as exc:
+            print(f"hforge run: {exc}", file=sys.stderr)
+            return ERROR_EXIT
+        return _dry_run(cfg, plan_runs(cfg, tasks, runs_dir))
     key = os.environ.get(KEY_ENV)
     secrets = [key] if key else []
     try:

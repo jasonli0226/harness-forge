@@ -54,3 +54,11 @@ def test_run_id_format():
         make_run_id("t01", "z-ai/glm-5.3-flash", "none", 1)
         == "t01__z-ai_glm-5.3-flash__none__t1"
     )
+
+
+def test_tasks_allowlist(tmp_path):
+    assert load_experiment(_write(tmp_path, VALID)).tasks is None
+    cfg = load_experiment(_write(tmp_path, VALID + "tasks: [d01, d02]\n"))
+    assert cfg.tasks == ["d01", "d02"]
+    with pytest.raises(ValidationError):
+        load_experiment(_write(tmp_path, VALID + "tasks: []\n"))
