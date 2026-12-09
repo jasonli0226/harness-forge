@@ -135,7 +135,12 @@ def _report(runs_dir: Path, out: Path | None, tasks_dir: Path) -> int:
     if not grades:
         print(f"hforge report: no grade.json files under {runs_dir}", file=sys.stderr)
         return ERROR_EXIT
-    text = render_markdown(grades, tasks, meta)
+    try:
+        text = render_markdown(grades, tasks, meta)
+    except KeyError as exc:
+        print(f"hforge report: missing field {exc} in {meta_path} or a grade.json under "
+              f"{runs_dir}", file=sys.stderr)
+        return ERROR_EXIT
     if out is None:
         print(text, end="")
     else:

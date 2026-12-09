@@ -29,8 +29,7 @@ GATE_SPLIT = "heldout"
 BASE_CONDITION = "none"
 TREATMENT_CONDITION = "original"
 NA = "n/a"
-GATE_NOTE = ("the gap compares strong configuration (GLM 5.3, thinking medium) "
-             "with weak configuration (thinking off)")
+HEADROOM_EPS = 1e-9
 NO_CEILING = "no ceiling model in this experiment"
 
 
@@ -96,6 +95,22 @@ def _ceiling(meta) -> str | None:
     return next((m["id"] for m in _models(meta) if m.get("role") == "ceiling"), None)
 
 
+def _in_headroom(rate: float) -> bool:
+    return HEADROOM_MIN - HEADROOM_EPS <= rate <= HEADROOM_MAX + HEADROOM_EPS
+
+
+def _gate_note(meta) -> str:
+    def desc(m):
+        return f"{m['id']}, thinking {m.get('thinking', '?')}"
+    ceiling = _ceiling(meta)
+    strong = [m for m in _models(meta) if m["id"] == ceiling]
+    weak = [m for m in _models(meta) if m["id"] != ceiling]
+    strong_txt = desc(strong[0]) if strong else NA
+    weak_txt = "; ".join(f"{m['id']} thinking {m.get('thinking', '?')}" for m in weak) or NA
+    return (f"the gap compares strong configuration ({strong_txt}) "
+            f"with weak configuration ({weak_txt})")
+
+
 def stop_gate(grades, meta) -> dict[str, dict[str, Any]]:
     """Per weak model, evaluated on the held-out split with condition `none` only."""
     ceiling = _ceiling(meta)
@@ -104,18 +119,20 @@ def stop_gate(grades, meta) -> dict[str, dict[str, Any]]:
     for m in _models(meta):
         if m["id"] == ceiling:
             continue
-        weak = task_pass_frac(grades, m["id"], BASE_CONDITION, GATE_SPLIT)
+        all_weak = task_pass_frac(grades, m["id"], BASE_CONDITION, GATE_SPLIT)
+        # every gate quantity is computed over the paired set (tasks both models ran)
+        common = set(all_weak) & set(ceil_fracs) if ceiling else set(all_weak)
+        weak = {t: all_weak[t] for t in common}
         rate = _mean(weak.values())
-        headroom = bool(weak) and HEADROOM_MIN <= rate <= HEADROOM_MAX
+        headroom = bool(weak) and _in_headroom(rate)
         gap = gap_lo = math.nan
-        common = set(weak) & set(ceil_fracs)
         if ceiling and common:
             gap, gap_lo, _ = paired_bootstrap(
                 {t: ceil_fracs[t] for t in common}, {t: weak[t] for t in common})
         qualifies = bool(ceiling and headroom and gap >= GAP_MIN - FRAC_EPS and gap_lo > 0)
         result[m["id"]] = {"headroom_ok": headroom, "gap": gap, "gap_lo": gap_lo,
                            "qualifies": qualifies, "weak_rate": rate,
-                           "ceiling_rate": _mean(ceil_fracs[t] for t in common) if common else math.nan}
+                           "ceiling_rate": _mean(ceil_fracs[t] for t in common) if ceiling and common else math.nan}
     return result
 
 
@@ -127,6 +144,10 @@ def _pct(x: float) -> str:
 
 def _num(x: float, fmt: str = ".3f") -> str:
     return NA if math.isnan(x) else format(x, fmt)
+
+
+def _usd(x) -> str:
+    return NA if x is None else f"${x:.4f}"
 
 
 def _table(header: list[str], rows: list[list[str]]) -> list[str]:
@@ -159,7 +180,7 @@ def _header(grades, meta) -> list[str]:
         spec = specs.get(mid, {})
         lines.append(
             f"  - {mid} (role {spec.get('role', '?')}, thinking configured "
-            f"{spec.get('thinking', '?')}, est cost ${spec.get('est_cost_usd', 0):.4f}/run): "
+            f"{spec.get('thinking', '?')}, est cost {_usd(spec.get('est_cost_usd'))}/run): "
             f"providers served {', '.join(providers) or NA}; "
             f"thinking served {', '.join(served) or NA}")
     if meta.get("stopped_for_budget"):
@@ -217,7 +238,7 @@ def _main_tables(grades, meta) -> list[str]:
 
 
 def _gate_section(grades, meta) -> list[str]:
-    lines = ["## Stop gate", "", f"Note: {GATE_NOTE}.", "",
+    lines = ["## Stop gate", "", f"Note: {_gate_note(meta)}.", "",
              "Evaluated on the held-out split, condition `none`, per weak model.", ""]
     if _ceiling(meta) is None:
         return lines + [f"{NO_CEILING}; no weak model qualifies.", ""]
@@ -255,7 +276,9 @@ def _flags(grades, meta) -> list[str]:
             flags.append(f"run {g['run_id']} called other models: {', '.join(sorted(set(extra)))}")
     start, end = meta.get("key_usage_start"), meta.get("key_usage_end")
     nums = (int, float)
-    if isinstance(start, nums) and isinstance(end, nums) and not isinstance(start, bool):
+    if (start is not None and end is not None and isinstance(start, nums)
+            and isinstance(end, nums) and not isinstance(start, bool)
+            and not isinstance(end, bool)):
         logged = sum(g["usage"]["cost_usd"] for g in grades)
         delta = end - start
         if delta - logged > KEY_DELTA_TOLERANCE_USD:

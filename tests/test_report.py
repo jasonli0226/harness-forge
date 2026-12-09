@@ -10,8 +10,9 @@ from harness_forge.report import (
 )
 
 CEIL, W1, W2 = "z-ai/glm-5.3", "z-ai/glm-5.3-flash", "deepseek/deepseek-v4.1-flash-1017"
-GATE_NOTE = ("the gap compares strong configuration (GLM 5.3, thinking medium) "
-             "with weak configuration (thinking off)")
+GATE_NOTE = ("the gap compares strong configuration (z-ai/glm-5.3, thinking medium) with "
+             "weak configuration (z-ai/glm-5.3-flash thinking off; "
+             "deepseek/deepseek-v4.1-flash-1017 thinking off)")
 
 
 def g(task, model, cond, passed, split="heldout", trial=1, providers=("p",), called=None,
@@ -95,7 +96,7 @@ def test_markdown_has_required_sections():
     tasks = [SimpleNamespace(id="x1", status="dropped", dropped_reason="too easy", split="dev"),
              SimpleNamespace(id="yy", status="active", dropped_reason=None, split="dev")]
     md = render_markdown(gr, tasks, meta())
-    for s in ("# ", "## Main table", "## Stop gate", "## Flags", "## Per-task",
+    for s in ("# Experiment report: exp", "## Main table", "## Stop gate", "## Flags", "## Per-task",
               "## Dropped tasks", "abc123", "thinking served", GATE_NOTE, "x1", "too easy",
               "key usage not available"):
         assert s in md
@@ -150,3 +151,76 @@ def test_cli_report(tmp_path, capsys):
     assert "## Stop gate" in out.read_text()
     assert main(["report", str(tmp_path), "--tasks-dir", str(tmp_path / "none")]) == 0
     assert "## Main table" in capsys.readouterr().out
+
+
+def test_gate_uses_common_task_set():
+    # weak ran t0..t9 (rate 0.5 overall) but only t0..t4 are shared with the ceiling;
+    # all weak passes sit outside the common set, so the common weak rate is 0.0.
+    weak = [g(f"t{i}", W1, "none", i >= 5) for i in range(10)]
+    ceil = [g(f"t{i}", CEIL, "none", True) for i in range(5)]
+    r = stop_gate(ceil + weak, meta())[W1]
+    assert r["weak_rate"] == 0.0 and r["gap"] == 1.0
+    assert not r["headroom_ok"] and not r["qualifies"]
+
+
+def test_gate_common_set_headroom_ok_only_on_common():
+    # whole weak rate is 0.9 (no headroom) but on the common tasks it is 0.5
+    weak = [g(f"t{i}", W1, "none", i >= 5 or i < 0) for i in range(10)]
+    weak += [g(f"u{i}", W1, "none", True) for i in range(10)]
+    ceil = [g(f"t{i}", CEIL, "none", True) for i in range(10)]
+    r = stop_gate(ceil + weak, meta())[W1]
+    assert r["weak_rate"] == pytest.approx(0.5) and r["headroom_ok"] and r["qualifies"]
+
+
+def test_est_cost_none_renders_na():
+    m = meta()
+    m["config"]["models"][1]["est_cost_usd"] = None
+    del m["config"]["models"][2]["est_cost_usd"]
+    md = render_markdown(rate_grades(CEIL, 10) + rate_grades(W1, 5), [], m)
+    assert "est cost n/a/run" in md
+
+
+def test_key_usage_zero_values_are_not_missing():
+    gr = [g("a", W1, "none", True, cost=0.0)]
+    md = render_markdown(gr, [], meta(0, 0))
+    assert "key usage not available" not in md
+    md = render_markdown(gr, [], meta(0.0, 0.0))
+    assert "key usage not available" not in md
+    assert "key usage not available" in render_markdown(gr, [], meta(0.0, None))
+
+
+def test_headroom_bounds_are_epsilon_tolerant():
+    low = rate_grades(W1, 3, n=20)  # 0.15 exactly-ish
+    edge = [g(f"t{i}", W1, "none", i < 17) for i in range(20)]  # 0.85
+    ceil20 = rate_grades(CEIL, 20, n=20)
+    assert stop_gate(ceil20 + low, meta())[W1]["headroom_ok"]
+    assert stop_gate(ceil20 + edge, meta())[W1]["headroom_ok"]
+    # float noise just past the bound must not flip the verdict
+    import harness_forge.report as rep
+    assert rep._in_headroom(rep.HEADROOM_MAX + 1e-12)
+    assert rep._in_headroom(rep.HEADROOM_MIN - 1e-12)
+    assert not rep._in_headroom(rep.HEADROOM_MAX + 1e-3)
+
+
+def test_gap_large_but_ci_crosses_zero_does_not_qualify():
+    # per-task diffs: +1 on 4 tasks, -1 on 3, 0 on 3 -> gap 0.1... need >= 0.15: use 5 up, 3 down
+    ceil, weak = [], []
+    for i in range(10):
+        c, w = (True, False) if i < 5 else (False, True) if i < 8 else (True, True)
+        ceil.append(g(f"t{i}", CEIL, "none", c))
+        weak.append(g(f"t{i}", W1, "none", w))
+    r = stop_gate(ceil + weak, meta())[W1]
+    assert r["gap"] >= 0.15 and r["gap_lo"] <= 0 and r["headroom_ok"]
+    assert r["qualifies"] is False
+
+
+def test_cli_report_missing_key_is_one_line_error(tmp_path, capsys):
+    (tmp_path / "meta.json").write_text(json.dumps(meta()))
+    d = tmp_path / "heldout" / "r1"
+    d.mkdir(parents=True)
+    bad = g("a", W1, "none", True)
+    del bad["usage"]
+    (d / "grade.json").write_text(json.dumps(bad))
+    assert main(["report", str(tmp_path), "--tasks-dir", str(tmp_path / "none")]) == 1
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and "usage" in err and "Traceback" not in err
