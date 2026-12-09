@@ -6,7 +6,7 @@ timeout_s: 600
 parallel: 4
 budget_usd: 10
 models:
-  - { id: z-ai/glm-5.3-flash, thinking: off, est_cost_usd: 0.0011 }
+  - { id: z-ai/glm-5.3-flash, thinking: low, est_cost_usd: 0.0011 }
   - { id: deepseek/deepseek-v4.1-flash-1017, thinking: off, est_cost_usd: 0.0029 }
-  - { id: z-ai/glm-5.3, thinking: medium, role: ceiling, est_cost_usd: 0.0063 }
+  - { id: z-ai/glm-5.3, thinking: high, role: ceiling, est_cost_usd: 0.0063 }
 conditions: [none, original]

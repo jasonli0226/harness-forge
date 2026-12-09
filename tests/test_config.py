@@ -62,3 +62,19 @@ def test_tasks_allowlist(tmp_path):
     assert cfg.tasks == ["d01", "d02"]
     with pytest.raises(ValidationError):
         load_experiment(_write(tmp_path, VALID + "tasks: []\n"))
+
+
+def test_experiment_thinking_levels_are_served_by_pi_catalog():
+    """pi clamps a level its catalog maps to null (glm-5.3: off, medium), so pin served ones."""
+    import json
+    import yaml
+
+    store = Path.home() / ".pi/agent/models-store.json"
+    if not store.is_file():
+        pytest.skip("no pi model catalog on this host")
+    catalog = {m["id"]: m for m in json.loads(store.read_text())["openrouter"]["models"]}
+    for exp in sorted((Path(__file__).resolve().parent.parent / "experiments").glob("*.yaml")):
+        for m in yaml.safe_load(exp.read_text())["models"]:
+            level_map = catalog.get(m["id"], {}).get("thinkingLevelMap", {})
+            level = "off" if m["thinking"] is False else m["thinking"]
+            assert level_map.get(level, level) is not None, f"{exp.name}: {m['id']} {level}"

@@ -175,3 +175,14 @@ MIT.
 Experiments live in `experiments/`: `m1-smoke` (one task, about $0.02),
 `m1-ceiling-dev` (ceiling model on the dev split) and `m1-baseline` (the full
 spec). An optional `tasks:` list restricts a run to specific task ids.
+
+### Deviation: thinking levels
+
+The spec pinned `z-ai/glm-5.3-flash` to `thinking: off` and `z-ai/glm-5.3` to
+`medium`. pi cannot serve those levels for these models: its model catalog
+(`~/.pi/agent/models-store.json`) maps `off: null` and `medium: null` in
+`thinkingLevelMap` for both, so pi clamps `off` to `low` and `medium` to `high`
+(visible as the `thinking_level_change` entry in each session log). The
+experiment files therefore pin the levels actually served: `low` for
+`glm-5.3-flash` and `high` for `glm-5.3`. DeepSeek honors `off`. The report's
+stop-gate note still says "thinking medium vs off"; read it as high vs low.
