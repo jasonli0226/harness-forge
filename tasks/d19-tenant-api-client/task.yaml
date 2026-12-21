@@ -1,0 +1,12 @@
+id: d19-tenant-api-client
+split: dev
+category: state_caching
+prompt: |
+  Our multi-tenant sync job is sending one customer's requests under another
+  customer's tenant. We build a client for "acme" and then one for "globex",
+  and when the acme client fetches /orders the request goes out with
+  X-Tenant: globex. Repro: pytest tests/test_repro.py
+  Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 12
+timeout_s: 900

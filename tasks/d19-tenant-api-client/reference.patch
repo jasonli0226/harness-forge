@@ -1,0 +1,11 @@
+--- a/apiclient/config.py
++++ b/apiclient/config.py
+@@ -23,7 +23,7 @@ class ClientConfig:
+         if timeout_s <= 0:
+             raise ValueError("timeout_s must be positive")
+         self.base_url = base_url.rstrip("/")
+-        self.headers = headers if headers is not None else DEFAULT_HEADERS
++        self.headers = dict(headers if headers is not None else DEFAULT_HEADERS)
+         self.timeout_s = timeout_s
+ 
+     def with_headers(self, extra: Mapping[str, str]) -> ClientConfig:

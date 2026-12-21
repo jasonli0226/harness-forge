@@ -1,0 +1,19 @@
+--- a/apiclient/tenants.py
++++ b/apiclient/tenants.py
+@@ -3,7 +3,7 @@
+ from __future__ import annotations
+ 
+ from apiclient.client import ApiClient
+-from apiclient.config import ClientConfig
++from apiclient.config import DEFAULT_HEADERS, ClientConfig
+ from apiclient.transport import FakeTransport
+ 
+ TENANT_HEADER = "X-Tenant"
+@@ -15,6 +15,5 @@ def make_tenant_client(tenant: str, transport: FakeTransport,
+     """A client whose every request names `tenant` in the X-Tenant header."""
+     if not tenant or not tenant.isidentifier():
+         raise ValueError(f"bad tenant name {tenant!r}")
+-    config = ClientConfig(base_url)
+-    config.headers[TENANT_HEADER] = tenant
++    config = ClientConfig(base_url, {**DEFAULT_HEADERS, TENANT_HEADER: tenant})
+     return ApiClient(config, transport)
