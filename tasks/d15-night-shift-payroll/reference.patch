@@ -1,0 +1,11 @@
+--- a/payroll/clock.py
++++ b/payroll/clock.py
+@@ -31,7 +31,7 @@ def shift_window(day: date, start: time, end: time) -> tuple[datetime, datetime]
+     begin = datetime.combine(day, start)
+     finish = datetime.combine(day, end)
+     if finish <= begin:
+-        begin -= timedelta(days=1)
++        finish += timedelta(days=1)
+     return begin, finish
+ 
+ 

@@ -1,0 +1,14 @@
+--- a/payroll/payroll.py
++++ b/payroll/payroll.py
+@@ -26,7 +26,10 @@ def payslip_for(employee: Employee, shifts: list[Shift], calendar: HolidayCalend
+     workdays, regular minutes are paid at the base rate and overtime at the
+     overtime multiplier.
+     """
+-    regular, overtime = split_regular_overtime(minutes_by_workday(working_shifts(shifts, calendar)))
++    regular = overtime = 0
++    for shift in working_shifts(shifts, calendar):
++        r, o = split_regular_overtime({shift.workday: shift.minutes})
++        regular, overtime = regular + r, overtime + o
+     holiday = holiday_minutes(shifts, calendar)
+     gross = (gross_cents(employee.rate_cents, regular)
+              + gross_cents(employee.rate_cents, overtime, OVERTIME_MULTIPLIER)
