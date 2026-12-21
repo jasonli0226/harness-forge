@@ -347,3 +347,14 @@ def test_recovered_api_error_is_not_agent_error(tmp_path):
                         _event(2, "assistant", "message", "fixed"))
     g = grade_run(_task(), _run(tmp_path), trace, 0, False, 5.0)
     assert g["passed"] is True and g["reasons"] == []
+
+
+@pytest.mark.bwrap
+def test_fix_followed_by_api_error_does_not_pass(tmp_path):
+    # the session was cut off, so a correct tree is still not a completed run
+    _workspace(tmp_path)
+    trace = _trace_with(_event(0, "user", "message", "fix it"),
+                        _event(1, "assistant", "tool_call"),
+                        _event(2, "assistant", "error", "401: unauthorized"))
+    g = grade_run(_task(), _run(tmp_path), trace, 0, False, 5.0)
+    assert g["passed"] is False and g["reasons"] == ["agent_error"]

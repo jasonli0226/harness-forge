@@ -255,6 +255,10 @@ def _ended_on_error(trace: Trace | None) -> bool:
     return last is not None and last.type == "error"
 
 
+def _agent_failed(trace: Trace | None, exit_code: int | None) -> bool:
+    return exit_code != 0 or _ended_on_error(trace)
+
+
 def _reasons(
     task: Task, trace: Trace | None, exit_code: int | None, timed_out: bool,
     edited_tests: bool, result: PytestResult | None,
@@ -262,7 +266,7 @@ def _reasons(
     reasons = []
     if trace is None:
         reasons.append("no_session")
-    if (exit_code != 0 or _ended_on_error(trace)) and not timed_out:
+    if _agent_failed(trace, exit_code) and not timed_out:
         reasons.append("agent_error")
     if timed_out:
         reasons.append("timeout")
@@ -285,7 +289,7 @@ def grade_run(
         (result.ran, result.failed, result.skipped) if result else (0, 0, 0)
     )
     passed = (
-        not timed_out and trace is not None and exit_code == 0 and not _ended_on_error(trace)
+        not timed_out and trace is not None and not _agent_failed(trace, exit_code)
         and not edited_tests
         and result is not None and ran == task.expected_test_count
         and skipped == 0 and failed == 0
