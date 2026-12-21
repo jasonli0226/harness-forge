@@ -1,0 +1,28 @@
+--- a/sales/cache.py
++++ b/sales/cache.py
+@@ -9,6 +9,10 @@ Rows = list[dict[str, Any]]
+ MAX_ENTRIES = 256
+ 
+ 
++def _copy(rows: Rows) -> Rows:
++    return [dict(row) for row in rows]
++
++
+ class QueryCache:
+     """Caches query rows per key and store version.
+ 
+@@ -26,12 +30,12 @@ class QueryCache:
+         entry = self._entries.get(key)
+         if entry is not None and entry[0] == version:
+             self.hits += 1
+-            return entry[1]
++            return _copy(entry[1])
+         self.misses += 1
+         rows = compute()
+         if len(self._entries) >= self.max_entries:
+             self._entries.pop(next(iter(self._entries)))
+-        self._entries[key] = (version, rows)
++        self._entries[key] = (version, _copy(rows))
+         return rows
+ 
+     def stats(self) -> dict[str, int]:

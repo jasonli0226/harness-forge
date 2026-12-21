@@ -1,0 +1,11 @@
+--- a/sales/report.py
++++ b/sales/report.py
+@@ -15,7 +15,7 @@ def _money(cents: int) -> str:
+ 
+ def daily_report(store: EventStore, cache: QueryCache, day: date) -> str:
+     """Text report: one row per SKU, then a TOTAL row."""
+-    rows = sales_by_product(store, cache, day)
++    rows = list(sales_by_product(store, cache, day))
+     rows.append({
+         "sku": "TOTAL",
+         "units": sum(r["units"] for r in rows),

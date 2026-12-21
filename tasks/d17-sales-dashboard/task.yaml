@@ -1,0 +1,12 @@
+id: d17-sales-dashboard
+split: dev
+category: state_caching
+prompt: |
+  The daily sales report is fine the first time it runs, but the scheduler
+  re-sends it later in the day and the second copy is garbage: there are two
+  TOTAL rows and the total is twice what it should be. Nothing was sold in
+  between. Repro: pytest tests/test_repro.py
+  Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 15
+timeout_s: 900
