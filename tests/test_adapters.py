@@ -141,18 +141,18 @@ def test_sandboxed_command_wraps_pi(tmp_path, monkeypatch):
     skill.mkdir(parents=True)
     run = _run(tmp_path, "original", skill)
     run.workspace.mkdir(parents=True)
-    argv = sandboxed_command(pi, run)
+    cmd = sandboxed_command(pi, run)
+    argv = cmd.argv
     assert argv[0].endswith("bwrap") and "--share-net" in argv
     assert (run.run_dir / "session").is_dir()
     i = argv.index("--bind", argv.index(str(run.run_dir / "session")) - 1)
     assert argv[i + 1:i + 3] == [str(run.run_dir / "session")] * 2
     assert argv[argv.index(str(skill)) - 1] == "--ro-bind"
     assert argv[-len(pi.command(run)):] == pi.command(run)
-    # The key travels as an env var, never on the command line as an argument value
-    # other than the bwrap --setenv pair.
-    k = argv.index("OPENROUTER_API_KEY")
-    assert argv[k - 1] == "--setenv" and argv[k + 1] == DUMMY_KEY
-    assert argv.count(DUMMY_KEY) == 1
+    # The key travels in the process environment, never on the command line, which
+    # any local user can read via /proc/<pid>/cmdline.
+    assert cmd.env["OPENROUTER_API_KEY"] == DUMMY_KEY
+    assert not any(DUMMY_KEY in a for a in argv)
 
 
 # ---------------------------------------------------------------- fake
@@ -164,9 +164,9 @@ def _materialize(run: RunSpec) -> None:
 
 def _exec(adapter, run: RunSpec) -> subprocess.CompletedProcess:
     _materialize(run)
-    return subprocess.run(
-        sandboxed_command(adapter, run), capture_output=True, text=True, timeout=60, check=False,
-    )
+    cmd = sandboxed_command(adapter, run)
+    return subprocess.run(cmd.argv, env=cmd.env, capture_output=True, text=True, timeout=60,
+                          check=False)
 
 
 def test_fake_shape(tmp_path):

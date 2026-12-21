@@ -356,7 +356,7 @@ def test_diff_does_not_inline_symlink_targets(tmp_path):
 
 def _argv(*binds: tuple[str, str]) -> list[str]:
     argv = ["/usr/bin/bwrap", "--die-with-parent", "--unshare-all",
-            "--ro-bind", "/usr", "/usr", "--setenv", "X", "--bind", "--tmpfs", "/tmp"]
+            "--ro-bind", "/usr", "/usr", "--symlink", "X", "--bind", "--tmpfs", "/tmp"]
     for flag, src in binds:
         argv += [flag, src, src]
     return [*argv, "--", "--bind", "/", "/"]
