@@ -1,0 +1,12 @@
+id: d21-job-throttle
+split: dev
+category: interaction
+prompt: |
+  Per-tenant rate limits don't hold in the job runner. Tenant acme is allowed
+  5 jobs per second with a burst of 5, but when acme queued 20 jobs that
+  arrived 10 ms apart, the runner started all 20 within a quarter of a second.
+  Repro: pytest tests/test_repro.py
+  Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 12
+timeout_s: 900

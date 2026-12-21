@@ -1,0 +1,11 @@
+--- a/jobs/runner.py
++++ b/jobs/runner.py
+@@ -28,7 +28,7 @@ class JobRunner:
+ 
+     def tick(self) -> list[Job]:
+         """Start every queued job that is allowed now; returns the started jobs."""
+-        now = self.clock.now_ms()
++        now = self.clock.now()
+         started, held = [], []
+         noted: set[str] = set()
+         while (job := self.queue.pop()) is not None:

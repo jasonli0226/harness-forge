@@ -1,0 +1,11 @@
+--- a/jobs/bucket.py
++++ b/jobs/bucket.py
+@@ -27,7 +27,7 @@ class TokenBucket:
+         if self.last is not None:
+             if now < self.last:
+                 raise ValueError("time went backwards")
+-            self.tokens = min(self.capacity, self.tokens + (now - self.last) * self.rate)
++            self.tokens = min(self.capacity, self.tokens + (now - self.last) / 1000 * self.rate)
+         self.last = now
+ 
+     def take(self, now: float, n: float = 1) -> bool:
