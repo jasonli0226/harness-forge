@@ -1,0 +1,11 @@
+--- a/library/fines.py
++++ b/library/fines.py
+@@ -13,7 +13,7 @@ FINE_CAP_CENTS = 300
+ 
+ def open_days_late(loan: Loan, returned: date, calendar: OpeningCalendar) -> int:
+     """Open days after the due date, up to and including the return day."""
+-    return calendar.open_days_between(loan.due, returned)
++    return calendar.open_days_between(calendar.previous_open_day(loan.due), returned)
+ 
+ 
+ def fine_cents(loan: Loan, returned: date, calendar: OpeningCalendar) -> int:

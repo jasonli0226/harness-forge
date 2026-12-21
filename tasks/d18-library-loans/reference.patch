@@ -1,0 +1,20 @@
+--- a/library/loans.py
++++ b/library/loans.py
+@@ -41,7 +41,7 @@ def checkout(item: Item, member: Member, day: date, calendar: OpeningCalendar,
+     allowed, reason = can_borrow(member, current_loans)
+     if not allowed:
+         raise LoanError(reason)
+-    return Loan(item, member, day, calendar.loan_end(day, item.loan_days))
++    return Loan(item, member, day, calendar.nth_open_day_after(day, item.loan_days))
+ 
+ 
+ def renew(loan: Loan, calendar: OpeningCalendar) -> Loan:
+@@ -50,7 +50,7 @@ def renew(loan: Loan, calendar: OpeningCalendar) -> Loan:
+         raise LoanError("the item has already been returned")
+     if loan.renewals >= MAX_RENEWALS:
+         raise LoanError("no renewals left")
+-    new_due = calendar.loan_end(loan.due, loan.item.loan_days)
++    new_due = calendar.nth_open_day_after(loan.due, loan.item.loan_days)
+     return replace(loan, due=new_due, renewals=loan.renewals + 1)
+ 
+ 

@@ -1,0 +1,11 @@
+id: d18-library-loans
+split: dev
+category: interaction
+prompt: |
+  Late returns are not being fined. A member borrowed a DVD on Monday 2026-05-04
+  and brought it back on Friday 2026-05-08, which is a day after it was due,
+  yet the desk system charged no fine at all. Repro: pytest tests/test_repro.py
+  Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 15
+timeout_s: 900
