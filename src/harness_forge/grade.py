@@ -243,6 +243,18 @@ def _grade_tree(task: Task, run: RunSpec) -> tuple[PytestResult | None, bool]:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _ended_on_error(trace: Trace | None) -> bool:
+    """True when the agent's last assistant event is a provider error.
+
+    pi exits 0 when the provider rejects a request (e.g. 401 for a revoked key), so
+    the exit code alone does not reveal that the agent never got to work.
+    """
+    if trace is None:
+        return False
+    last = next((e for e in reversed(trace.events) if e.role == "assistant"), None)
+    return last is not None and last.type == "error"
+
+
 def _reasons(
     task: Task, trace: Trace | None, exit_code: int | None, timed_out: bool,
     edited_tests: bool, result: PytestResult | None,
@@ -250,7 +262,7 @@ def _reasons(
     reasons = []
     if trace is None:
         reasons.append("no_session")
-    if exit_code != 0 and not timed_out:
+    if (exit_code != 0 or _ended_on_error(trace)) and not timed_out:
         reasons.append("agent_error")
     if timed_out:
         reasons.append("timeout")
@@ -273,7 +285,8 @@ def grade_run(
         (result.ran, result.failed, result.skipped) if result else (0, 0, 0)
     )
     passed = (
-        not timed_out and trace is not None and exit_code == 0 and not edited_tests
+        not timed_out and trace is not None and exit_code == 0 and not _ended_on_error(trace)
+        and not edited_tests
         and result is not None and ran == task.expected_test_count
         and skipped == 0 and failed == 0
     )

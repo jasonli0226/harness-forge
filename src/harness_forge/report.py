@@ -267,7 +267,7 @@ def _skill_load_section(grades, meta) -> list[str]:
     if not rows:
         return lines + ["No skill-mounting runs.", ""]
     return lines + _table(["model", "condition", "split", "runs", "skill loaded",
-                           "pass | loaded", "pass | not loaded"], rows) + [""]
+                           "pass (loaded)", "pass (not loaded)"], rows) + [""]
 
 
 def _gate_section(grades, meta) -> list[str]:
