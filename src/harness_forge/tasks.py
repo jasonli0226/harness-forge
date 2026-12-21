@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from harness_forge.models import Category
 from harness_forge.sandbox import (
-    bwrap_path, python_runtime_binds, sandbox_argv, sandbox_path_env, sandbox_python,
+    bwrap_path, python_runtime_binds, sandbox_command, sandbox_path_env, sandbox_python,
 )
 
 __all__ = [
@@ -125,12 +125,13 @@ def run_pytest(
             f"--junitxml={junit_tmp}", "-q", *args,
         ]
         env = {"PATH": sandbox_path_env(), "PYTHONDONTWRITEBYTECODE": "1"}
-        argv = sandbox_argv(
+        cmd = sandbox_command(
             inner, tree, python_runtime_binds(), env, network, rw_binds=[junit_dir],
         )
         try:
             proc = subprocess.run(
-                argv, capture_output=True, text=True, timeout=timeout_s, check=False,
+                cmd.argv, env=cmd.env, capture_output=True, text=True, timeout=timeout_s,
+                check=False,
             )
             exit_code = proc.returncode
         except subprocess.TimeoutExpired:

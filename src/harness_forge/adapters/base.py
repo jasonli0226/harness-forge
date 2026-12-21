@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 from harness_forge.models import RunSpec, Trace
-from harness_forge.sandbox import sandbox_argv
+from harness_forge.sandbox import SandboxCommand, sandbox_command
 
 SESSION_DIRNAME = "session"
 KEY_ENV = "OPENROUTER_API_KEY"
@@ -43,12 +43,12 @@ class AgentAdapter(Protocol):
         ...
 
     def env(self, run: RunSpec) -> dict[str, str]:
-        """The complete sandbox environment (the host env is cleared)."""
+        """The complete sandbox environment (nothing is inherited from the host)."""
         ...
 
 
-def sandboxed_command(adapter: AgentAdapter, run: RunSpec) -> list[str]:
-    """The full bwrap argv for one run of `adapter`.
+def sandboxed_command(adapter: AgentAdapter, run: RunSpec) -> SandboxCommand:
+    """The full bwrap argv and environment for one run of `adapter`.
 
     Creates `session_dir(run.run_dir)` and binds it writable next to the workspace,
     and binds `run.skill_dir` read-only when the run has one. `run.workspace` must
@@ -59,7 +59,7 @@ def sandboxed_command(adapter: AgentAdapter, run: RunSpec) -> list[str]:
     ro = list(adapter.ro_binds())
     if run.skill_dir is not None:
         ro.append(Path(run.skill_dir))
-    return sandbox_argv(
+    return sandbox_command(
         adapter.command(run), run.workspace, ro, adapter.env(run),
         adapter.needs_network, adapter.home_files(), rw_binds=[sessions],
     )

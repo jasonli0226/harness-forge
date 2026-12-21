@@ -229,11 +229,11 @@ def _trace_jsonl(trace: Trace | None) -> bytes:
 
 # --------------------------------------------------------------- one run
 
-def _execute(argv: list[str], cwd: Path, timeout_s: int) -> _Outcome:
+def _execute(argv: list[str], env: dict[str, str], cwd: Path, timeout_s: int) -> _Outcome:
     started_at = _now()
     t0 = time.monotonic()
     proc = subprocess.Popen(
-        argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        argv, env=env, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         stdin=subprocess.DEVNULL, start_new_session=True,
     )
     try:
@@ -313,9 +313,9 @@ def run_one(
     _prepare(run)
     try:
         materialize(task, run.workspace)
-        argv = sandboxed_command(adapter, run)
-        assert_safe_binds(argv)
-        outcome = _execute(argv, run.workspace, run.timeout_s)
+        cmd = sandboxed_command(adapter, run)
+        assert_safe_binds(cmd.argv)
+        outcome = _execute(cmd.argv, cmd.env, run.workspace, run.timeout_s)
         trace, session, note = _load_trace(adapter, run)
         grade = grade_run(task, run, trace, outcome.exit_code, outcome.timed_out,
                           outcome.wall_s, started_at=outcome.started_at)

@@ -6,7 +6,9 @@ Inside the sandbox:
 - `workspace` (and any `rw_binds`) are the only writable host paths;
 - `/tmp` and `HOME` (always `SANDBOX_HOME`) are fresh tmpfs mounts, so nothing
   written there persists;
-- the environment is cleared and only `env` (plus the forced `HOME`) is set;
+- the environment is only `env` (plus the forced `HOME`); it is returned for the caller
+  to pass as the process environment, never placed in argv, because argv is readable
+  by every local user via `/proc/<pid>/cmdline`;
 - every namespace is unshared, including the network unless `network=True`.
 """
 
@@ -17,10 +19,11 @@ import shutil
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
+from typing import NamedTuple
 
 __all__ = [
     "SANDBOX_HOME", "bwrap_path", "python_runtime_binds", "sandbox_python",
-    "sandbox_path_env", "sandbox_argv", "assert_safe_binds",
+    "sandbox_path_env", "SandboxCommand", "sandbox_command", "assert_safe_binds",
 ]
 
 BWRAP = "bwrap"
@@ -118,7 +121,14 @@ def _existing(path: Path, kind: str) -> str:
     return str(path)
 
 
-def sandbox_argv(
+class SandboxCommand(NamedTuple):
+    """bwrap argv plus the complete environment to run it with (`env=` of subprocess)."""
+
+    argv: list[str]
+    env: dict[str, str]
+
+
+def sandbox_command(
     inner: list[str],
     workspace: Path,
     ro_binds: Sequence[Path],
@@ -126,8 +136,8 @@ def sandbox_argv(
     network: bool,
     home_files: Mapping[str, Path] | None = None,
     rw_binds: Sequence[Path] = (),
-) -> list[str]:
-    """Return the bwrap argv that runs `inner` with cwd `workspace`.
+) -> SandboxCommand:
+    """Return the bwrap argv and environment that run `inner` with cwd `workspace`.
 
     `home_files` maps a path relative to `$HOME` to a host file, bound read-only.
     `rw_binds` are extra writable host paths (e.g. the agent's session dir).
@@ -152,19 +162,17 @@ def sandbox_argv(
     for path in rw_binds:
         src = _existing(path, "rw bind")
         argv += ["--bind", src, src]
-    argv += ["--bind", ws, ws, "--chdir", ws, "--clearenv"]
-    for key, value in {**env, "HOME": str(SANDBOX_HOME)}.items():
-        argv += ["--setenv", key, value]
+    argv += ["--bind", ws, ws, "--chdir", ws]
     argv = [*argv, "--", *inner]
     assert_safe_binds(argv)
-    return argv
+    return SandboxCommand(argv, {**env, "HOME": str(SANDBOX_HOME)})
 
 
-# Number of arguments each bwrap option emitted by sandbox_argv takes.
+# Number of arguments each bwrap option emitted by sandbox_command takes.
 _BWRAP_ARITY = {
     "--die-with-parent": 0, "--new-session": 0, "--unshare-all": 0, "--share-net": 0,
-    "--clearenv": 0, "--proc": 1, "--dev": 1, "--tmpfs": 1, "--chdir": 1,
-    "--symlink": 2, "--setenv": 2, "--ro-bind": 2, "--bind": 2,
+    "--proc": 1, "--dev": 1, "--tmpfs": 1, "--chdir": 1,
+    "--symlink": 2, "--ro-bind": 2, "--bind": 2,
 }
 _BIND_OPTIONS = ("--ro-bind", "--bind")
 SENSITIVE_HOME_PATHS = (".pi", ".pi/agent/auth.json")

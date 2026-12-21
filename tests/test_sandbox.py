@@ -8,7 +8,7 @@ import pytest
 from harness_forge.sandbox import (
     SANDBOX_HOME,
     python_runtime_binds,
-    sandbox_argv,
+    sandbox_command,
     sandbox_path_env,
 )
 from harness_forge.tasks import load_tasks, materialize, run_pytest
@@ -18,37 +18,55 @@ EXAMPLE = "_example_off_by_one"
 
 
 def _run(cmd: str, workspace: Path, *, network=False, home_files=None, env=None):
-    argv = sandbox_argv(
+    cmd = sandbox_command(
         ["sh", "-c", cmd], workspace, python_runtime_binds(),
         {"PATH": sandbox_path_env(), **(env or {})}, network, home_files or {},
     )
-    return subprocess.run(argv, capture_output=True, text=True, timeout=60, check=False)
+    return subprocess.run(cmd.argv, env=cmd.env, capture_output=True, text=True, timeout=60,
+                          check=False)
 
 
 # ---------------------------------------------------------------- argv shape
 
 def test_argv_shares_net_only_when_asked(tmp_path):
-    off = sandbox_argv(["true"], tmp_path, [], {"PATH": "/usr/bin"}, False)
-    on = sandbox_argv(["true"], tmp_path, [], {"PATH": "/usr/bin"}, True)
+    off = sandbox_command(["true"], tmp_path, [], {"PATH": "/usr/bin"}, False).argv
+    on = sandbox_command(["true"], tmp_path, [], {"PATH": "/usr/bin"}, True).argv
     assert "--unshare-all" in off and "--unshare-all" in on
     assert "--share-net" not in off
     assert "--share-net" in on
-    assert "--clearenv" in off and "--die-with-parent" in off
+    assert "--die-with-parent" in off
     assert off[-2:] == ["--", "true"] or off[-1] == "true"
 
 
 def test_argv_forces_sandbox_home_and_rejects_bad_home_files(tmp_path):
-    argv = sandbox_argv(["true"], tmp_path, [], {"PATH": "/usr/bin", "HOME": "/root"}, False)
-    i = argv.index("HOME", argv.index("--clearenv"))
-    assert argv[i + 1] == str(SANDBOX_HOME)
+    cmd = sandbox_command(["true"], tmp_path, [], {"PATH": "/usr/bin", "HOME": "/root"}, False)
+    assert cmd.env == {"PATH": "/usr/bin", "HOME": str(SANDBOX_HOME)}
     src = tmp_path / "f"
     src.write_text("x")
     for bad in ("/abs/path", "../escape", "a/../../b"):
         with pytest.raises(ValueError):
-            sandbox_argv(["true"], tmp_path, [], {}, False, {bad: src})
+            sandbox_command(["true"], tmp_path, [], {}, False, {bad: src})
+
+
+def test_env_values_never_appear_in_argv(tmp_path):
+    # argv is world-readable via /proc/<pid>/cmdline; secrets must travel in the environ
+    secret = "sk-test-" + uuid.uuid4().hex
+    cmd = sandbox_command(["true"], tmp_path, [], {"PATH": "/usr/bin", "KEY": secret}, False)
+    assert cmd.env["KEY"] == secret
+    assert not any(secret in a for a in cmd.argv)
+    assert "--setenv" not in cmd.argv and "--clearenv" not in cmd.argv
 
 
 # ---------------------------------------------------------------- behaviour
+
+
+@pytest.mark.bwrap
+def test_sandbox_sees_only_the_given_env(tmp_path, monkeypatch):
+    monkeypatch.setenv("HFORGE_HOST_ONLY", "leaked")
+    res = _run('printf "%s|%s|%s" "${HFORGE_HOST_ONLY:-unset}" "$GIVEN" "$HOME"', tmp_path,
+               env={"GIVEN": "yes"})
+    assert res.returncode == 0, res.stderr
+    assert res.stdout == f"unset|yes|{SANDBOX_HOME}"
 
 @pytest.mark.bwrap
 def test_sandbox_cannot_write_outside_workspace(tmp_path):
@@ -90,13 +108,6 @@ def test_sandbox_home_files_are_seeded_and_home_stays_writable(tmp_path):
     )
     assert res.returncode == 0, res.stderr
     assert res.stdout.splitlines() == ['{"k": 1}', "writable"]
-
-
-@pytest.mark.bwrap
-def test_sandbox_clears_host_env(tmp_path, monkeypatch):
-    monkeypatch.setenv("HFORGE_HOST_ONLY", "leaky")
-    res = _run('echo "v=${HFORGE_HOST_ONLY:-unset}"', tmp_path, env={"GIVEN": "1"})
-    assert res.stdout == "v=unset\n"
 
 
 @pytest.mark.bwrap
