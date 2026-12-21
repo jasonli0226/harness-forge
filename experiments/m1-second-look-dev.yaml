@@ -1,0 +1,13 @@
+name: m1-second-look-dev
+agent: pi
+split: dev
+tasks: [d15-night-shift-payroll, d16-shop-returns, d17-sales-dashboard, d18-library-loans, d19-tenant-api-client, d20-warehouse-picking, d21-job-throttle, d22-clearance-pricing]
+trials: 3
+timeout_s: 900
+parallel: 4
+budget_usd: 1
+models:
+  - { id: z-ai/glm-5.3-flash, thinking: low, est_cost_usd: 0.003 }
+  - { id: deepseek/deepseek-v4.1-flash-1017, thinking: off, est_cost_usd: 0.004 }
+  - { id: z-ai/glm-5.3, thinking: high, role: ceiling, est_cost_usd: 0.015 }
+conditions: [none]
