@@ -1,0 +1,12 @@
+id: d22-clearance-pricing
+split: dev
+category: state_caching
+prompt: |
+  After we ran the 30% clearance markdown on the garden range this morning, the
+  quote service still prices a spade at 20.00. The admin screen shows the
+  marked-down price of 14.00, and quotes for products we re-priced one at a
+  time look right. Repro: pytest tests/test_repro.py
+  Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 13
+timeout_s: 900

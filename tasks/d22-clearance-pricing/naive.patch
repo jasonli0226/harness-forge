@@ -1,0 +1,13 @@
+--- a/pricing/quotes.py
++++ b/pricing/quotes.py
+@@ -24,9 +24,7 @@ class QuoteService:
+         if self._version != self.book.version:
+             self._units.clear()
+             self._version = self.book.version
+-        if sku not in self._units:
+-            self._units[sku] = self.book.price(sku)
+-        return self._units[sku]
++        return self.book.price(sku)
+ 
+     def line_total(self, sku: str, quantity: int) -> int:
+         if quantity < 1:

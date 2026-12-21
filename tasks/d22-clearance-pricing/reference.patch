@@ -1,0 +1,10 @@
+--- a/pricing/clearance.py
++++ b/pricing/clearance.py
+@@ -21,6 +21,6 @@ def markdown_category(book: PriceBook, category: str, percent: int, at: datetime
+     for sku in book.in_category(category):
+         new = apply_percent_off(book.price(sku), percent)
+         if new != book.price(sku):
+-            book._prices[sku] = new
++            book.set_price(sku, new, at, f"clearance {percent}%")
+             changed.append(sku)
+     return changed
