@@ -235,9 +235,9 @@ def _main_rows(md, split="heldout"):
     return [line for line in section.splitlines() if line.startswith("| ")]
 
 
-def test_bootstrap_needs_min_tasks_for_ci():
+def test_bootstrap_min_tasks_suppresses_ci():
     # two tasks with diffs 0 and 1 give a degenerate [0, 1] interval; report no CI
-    d, lo, hi = paired_bootstrap({"a": 1.0, "b": 1.0}, {"a": 1.0, "b": 0.0})
+    d, lo, hi = paired_bootstrap({"a": 1.0, "b": 1.0}, {"a": 1.0, "b": 0.0}, min_tasks=10)
     assert d == 0.5 and math.isnan(lo) and math.isnan(hi)
 
 
@@ -280,3 +280,20 @@ def test_skill_load_breakdown_empty_subset_is_na():
     runs = [g("t0", W1, "original", True), g("t1", W1, "original", False)]
     section = render_markdown(runs, [], meta()).split("## Skill-load breakdown")[1]
     assert "| 2 | 0/2 (0.0%) | 0/0 (n/a) | 1/2 (50.0%) |" in section
+
+
+def test_gate_qualifies_with_few_paired_tasks():
+    # the CI display minimum must not change the gate: 5 paired tasks still get a CI
+    ceil = [g(f"t{i}", CEIL, "none", True) for i in range(5)]
+    weak = [g(f"t{i}", W1, "none", i < 2) for i in range(5)]
+    r = stop_gate(ceil + weak, meta())[W1]
+    assert r["n_paired"] == 5 and r["gap_lo"] > 0 and r["qualifies"]
+
+
+def test_skill_ci_and_regressions_use_common_tasks_only():
+    none = [g(f"t{i}", W1, "none", True) for i in range(5)]
+    forced = [g(f"t{i}", W1, "original-forced", i not in (0, 1, 2, 5)) for i in range(10)]
+    row = next(r for r in _main_rows(render_markdown(none + forced, [], meta()))
+               if "| original-forced |" in r)
+    cells = [c.strip() for c in row.strip("|").split("|")]
+    assert cells[4] == "-60.0 pts [n/a] (n=5)" and cells[5] == "3"

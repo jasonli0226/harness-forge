@@ -19,7 +19,8 @@ __all__ = [
 
 BOOTSTRAP_N = 10_000
 CI_LOW_PCT, CI_HIGH_PCT = 0.025, 0.975
-MIN_BOOTSTRAP_TASKS = 10  # fewer common tasks give a degenerate percentile interval
+MIN_BOOTSTRAP_TASKS = 2   # stop gate; unchanged so the gate keeps its pre-registered rule
+MIN_CI_DISPLAY_TASKS = 10  # report CIs; fewer common tasks give a degenerate percentile interval
 NONE_HI_FRAC = 2 / 3   # `none` must pass at least 2 of 3 trials ...
 ORIG_LO_FRAC = 1 / 3   # ... and `original` at most 1 of 3 for a regression
 FRAC_EPS = 1e-9
@@ -70,12 +71,13 @@ def _mean(xs) -> float:
 
 
 def paired_bootstrap(a: dict[str, float], b: dict[str, float], n: int = BOOTSTRAP_N,
-                     seed: int = 0) -> tuple[float, float, float]:
+                     seed: int = 0, min_tasks: int = MIN_BOOTSTRAP_TASKS
+                     ) -> tuple[float, float, float]:
     """mean(a - b) over common tasks with a 95% percentile bootstrap CI over tasks."""
     common = sorted(set(a) & set(b))
     diffs = [a[t] - b[t] for t in common]
     mean_diff = _mean(diffs)
-    if len(diffs) < MIN_BOOTSTRAP_TASKS:
+    if len(diffs) < min_tasks:
         return mean_diff, math.nan, math.nan
     rng = random.Random(seed)
     k = len(diffs)
@@ -192,7 +194,7 @@ def _header(grades, meta) -> list[str]:
 def _ci_text(model, cond, grades, split) -> str:
     none = task_pass_frac(grades, model, BASE_CONDITION, split)
     treated = task_pass_frac(grades, model, cond, split)
-    d, lo, hi = paired_bootstrap(treated, none)
+    d, lo, hi = paired_bootstrap(treated, none, min_tasks=MIN_CI_DISPLAY_TASKS)
     if math.isnan(d):
         return NA
     ci = NA if math.isnan(lo) else f"{lo * 100:+.1f}, {hi * 100:+.1f}"
