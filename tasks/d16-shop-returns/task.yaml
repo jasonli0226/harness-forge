@@ -1,0 +1,12 @@
+id: d16-shop-returns
+split: dev
+category: interaction
+prompt: |
+  Refunds are going out for the wrong amount. A customer bought a mug, a box of
+  tea and a kettle (in that order) and qualified for the buy-3 deal. She sent
+  back the tea, which is line 2 on her invoice, but our refund paid her out for
+  the mug instead. Repro: pytest tests/test_repro.py
+  Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 12
+timeout_s: 900

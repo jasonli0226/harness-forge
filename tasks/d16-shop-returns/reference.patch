@@ -1,0 +1,12 @@
+--- a/shop/discounts.py
++++ b/shop/discounts.py
+@@ -25,8 +25,7 @@ def multibuy_discount(lines: list[Line]) -> int:
+     """Buy 3, get the cheapest unit free: once per order, when it has 3+ units."""
+     if sum(line.quantity for line in lines) < MULTIBUY_UNITS:
+         return 0
+-    lines.sort(key=lambda line: line.unit_cents)
+-    return lines[0].unit_cents
++    return min(line.unit_cents for line in lines)
+ 
+ 
+ def coupon_discount(amount_cents: int, coupon: Coupon | None) -> int:

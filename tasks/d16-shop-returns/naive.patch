@@ -1,0 +1,16 @@
+--- a/shop/invoice.py
++++ b/shop/invoice.py
+@@ -46,12 +46,12 @@ def build_invoice(number: int, cart: Cart, coupon: Coupon | None = None) -> Invo
+     """An invoice for everything in `cart`. The cart itself is left as it is."""
+     if not cart.lines:
+         raise ValueError("cannot invoice an empty cart")
+-    discount = order_discount(cart.lines, coupon)
+     lines = tuple(
+         InvoiceLine(line.product.sku, line.product.name, line.quantity, line.unit_cents,
+                     line.total_cents, tax_included(line.total_cents, line.product.category))
+         for line in cart.lines
+     )
++    discount = order_discount(cart.lines, coupon)
+     return Invoice(number, lines, cart.subtotal_cents, discount)
+ 
+ 
