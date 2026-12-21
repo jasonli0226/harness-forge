@@ -1,0 +1,11 @@
+--- a/warehouse/allocation.py
++++ b/warehouse/allocation.py
+@@ -34,7 +34,7 @@ def allocate(order: Order, stock: StockRoom) -> list[Allocation]:
+     plan: list[Allocation] = []
+     for line in order.lines:
+         needed = line.quantity
+-        bins = sorted(stock.for_sku(line.sku), key=lambda b: (b.expiry_sort, b.location))
++        bins = sorted(stock.for_sku(line.sku), key=lambda b: (b.expiry[3:], b.expiry[:2], b.location))
+         for b in bins:
+             if needed == 0:
+                 break

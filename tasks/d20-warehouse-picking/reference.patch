@@ -1,0 +1,16 @@
+--- a/warehouse/bins.py
++++ b/warehouse/bins.py
+@@ -17,11 +17,11 @@ def expiry_key(text: str) -> tuple[int, int] | str:
+     real date.
+     """
+     if text == NO_EXPIRY:
+-        return "~"
++        return (9999, 12)
+     month, _, year = text.partition("/")
+     if not (month.isdigit() and year.isdigit() and len(year) == 2 and 1 <= int(month) <= 12):
+         raise ValueError(f"bad best-before date {text!r}")
+-    return text
++    return (2000 + int(year), int(month))
+ 
+ 
+ def date_key(day: date) -> tuple[int, int] | str:
