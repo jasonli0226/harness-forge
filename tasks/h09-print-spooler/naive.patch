@@ -1,0 +1,10 @@
+--- a/spooler/queue.py
++++ b/spooler/queue.py
+@@ -44,6 +44,7 @@
+                 result = action()
+             except PaperJam:
+                 self.history.append((job_name, FAILED))
++                self._busy.discard(printer)
+                 raise
+             self.history.append((job_name, DONE))
+             return result

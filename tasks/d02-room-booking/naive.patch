@@ -1,0 +1,11 @@
+--- a/rooms/calendar.py
++++ b/rooms/calendar.py
+@@ -47,6 +47,8 @@
+         if e <= s:
+             raise ValueError("booking must end after it starts")
+         for existing in self._bookings.get(room, []):
++            if existing.end == s:
++                continue
+             if overlaps(s, e, existing.start, existing.end):
+                 raise BookingConflict(f"clashes with {existing.describe()}")
+         booking = Booking(room, s, e, owner)

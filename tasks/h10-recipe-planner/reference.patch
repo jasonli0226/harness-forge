@@ -1,0 +1,13 @@
+--- a/planner/scale.py
++++ b/planner/scale.py
+@@ -12,6 +12,8 @@
+     factor = servings / recipe["serves"]
+     scaled = dict(recipe)
+     scaled["serves"] = servings
+-    for ingredient in scaled["ingredients"]:
+-        ingredient["qty"] = round(ingredient["qty"] * factor, 2)
++    scaled["ingredients"] = [
++        {**ingredient, "qty": round(ingredient["qty"] * factor, 2)}
++        for ingredient in recipe["ingredients"]
++    ]
+     return scaled

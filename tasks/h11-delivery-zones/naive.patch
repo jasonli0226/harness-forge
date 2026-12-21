@@ -1,0 +1,12 @@
+--- a/geo/zones.py
++++ b/geo/zones.py
+@@ -26,7 +26,8 @@
+ 
+     `order["location"]` is the geocoded GeoJSON position of the address.
+     """
+-    point = from_geojson(order["location"])
++    lon, lat = order["location"][:2]
++    point = Point(float(lat), float(lon))
+     for zone in zones:
+         if zone.contains(point):
+             return zone.name

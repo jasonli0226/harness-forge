@@ -83,3 +83,35 @@ No mature product covers the whole loop (a strong author, a *named* weak executo
 3. **Phase 1:** a pi-native adapter (branch linearization, redaction), Distill with the four-failure-mode checklist, and a packager. Generic JSONL support comes later.
 
 The eval runner is the reusable core. Every later phase and pilot depends on it.
+
+## Result (milestone 1, v2 re-run, 2026-12-22)
+
+Reports: `reports/2026-12-10-m1-ceiling-dev.md` (v2 ceiling) and `reports/2026-12-22-m1-baseline-v2.md` (v2 baseline). The baseline ran 612 runs (34 tasks × 3 trials × 3 models × 2 conditions), and all 612 were graded. The v1 numbers (`reports/2026-12-10-m1-baseline.md`) are superseded: they were graded with the `edited_tests` artifact that commit 68c21c9 fixed.
+
+- **Ceiling admission (dev).** GLM 5.3 passed 42/42 dev runs. No dev task was below the 2/3 bar, so none were dropped or rewritten.
+- **Stop gate (held-out, condition `none`, 20 paired tasks): neither weak model qualifies.**
+  - glm-5.3-flash: 88.3% against a ceiling of 93.3%, above the 85% headroom limit. Gap +5.0 pts, CI lower bound −3.3 pts.
+  - deepseek-v4.1-flash: 95.0% against 93.3%, with no headroom. Gap −1.7 pts, CI lower bound −6.7 pts.
+  - The verdict is the same as v1: the flash models are about as good as the ceiling on this task set, so there is no gap for a harness to close.
+- **Original skill, original − none (held-out):**
+  - glm-5.3-flash: −5.0 pts [−15.0, +3.3], 1 regression.
+  - deepseek-v4.1-flash: −3.3 pts [−8.3, +0.0], 0 regressions.
+  - glm-5.3: −1.7 pts [−6.7, +3.3], 1 regression.
+  - Every CI includes zero, so on held-out the skill neither measurably helps nor hurts any model.
+  - On dev, all three models are at 85.7–100% with or without the skill, and every CI includes zero.
+- **skill_loaded rate in `original` runs (all splits):**
+  - glm-5.3-flash: 0/102 (0.0%).
+  - deepseek-v4.1-flash: 2/102 (2.0%).
+  - glm-5.3: 18/102 (17.6%).
+  - The weak models still almost never load the skill, so `original` mostly measured "skill available but unused". Separating the skill's effect from the model ignoring it needs the `original-forced` arm (R9), which the report now supports (#2).
+- **Errors.** agent_error+timeout was 0.0% in every cell. Failures by reason, all splits and conditions:
+  - glm-5.3-flash: 26 hidden_tests_failed.
+  - deepseek: 8 hidden_tests_failed.
+  - glm-5.3: 9 hidden_tests_failed, 1 edited_tests.
+  - `edited_tests` fell from 23 runs in v1 to 1, which confirms that the v1 count was mostly the grading artifact.
+- **Run incident.** The baseline was paused at 88/612 on 2026-12-09 and resumed on 2026-12-22. During the resume, a leaked OpenRouter key was found on the bwrap command line (fixed in #4) and rotated while the runner was still going. 62 dev runs (d08–d11) got 401 responses. pi exits 0 in that case, so they were graded as `hidden_tests_failed`. They were moved to `runs/m1-baseline-quarantine-401/` and re-run on the new key, and the grader now reports such runs as `agent_error` (#5). Held-out runs were not affected, so the gate verdict does not depend on this.
+- **Spend.** The baseline logged $1.50 in total (estimate $2.10).
+- **Thinking-level deviation.** Unchanged from v1: pi does not serve off/medium for the GLM 5.3 models, so the runs pinned glm-5.3 `high`, glm-5.3-flash `low` and deepseek `off`. Jason accepted this deviation.
+- **Next step: decide between the planned second look and stopping.**
+  - The spec prescribes a second look when neither model qualifies: retune dev task difficulty on the dev set only, re-run the held-out baseline and evaluate the gate again.
+  - The held-out ceiling (93.3%) is barely above glm-5.3-flash and below deepseek, so making tasks harder may not open a gap. If the second look also fails the gate, stop and write up the finding: on small bug-fix tasks, current flash models match GLM 5.3, and the original skill has no measurable effect.

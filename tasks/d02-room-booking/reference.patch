@@ -1,0 +1,11 @@
+--- a/rooms/calendar.py
++++ b/rooms/calendar.py
+@@ -28,7 +28,7 @@
+ 
+ def overlaps(a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
+     """True when the two time ranges share any time."""
+-    return a_start <= b_end and b_start <= a_end
++    return a_start < b_end and b_start < a_end
+ 
+ 
+ class RoomCalendar:

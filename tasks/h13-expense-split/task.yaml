@@ -1,0 +1,12 @@
+id: h13-expense-split
+split: heldout
+category: interaction
+prompt: |
+  Weighted expense splits charge people the wrong amounts. Zoe stayed two
+  nights at the cabin and Adam one, so splitting "90.00" with weights [2, 1]
+  should charge Zoe 60.00 and Adam 30.00, but split_expense gives Zoe 30.00
+  and Adam 60.00. Repro: pytest tests/test_repro.py
+  Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 6
+timeout_s: 600

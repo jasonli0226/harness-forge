@@ -1,0 +1,9 @@
+--- a/catalog/pricing.py
++++ b/catalog/pricing.py
+@@ -80,4 +80,5 @@
+             raise UnknownProduct(sku) from None
+ 
+     def _invalidate(self, sku: str) -> None:
+-        self._cache.pop(sku, None)
++        for key in [k for k in self._cache if k[0] == sku]:
++            del self._cache[key]

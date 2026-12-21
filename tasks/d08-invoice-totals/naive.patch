@@ -1,0 +1,11 @@
+--- a/billing/invoice.py
++++ b/billing/invoice.py
+@@ -16,7 +16,7 @@
+     qty: int = 1
+ 
+     def amount_cents(self) -> int:
+-        return to_cents(self.unit_price) * self.qty
++        return round(self.unit_price * self.qty * 100)
+ 
+ 
+ @dataclass

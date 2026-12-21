@@ -1,0 +1,10 @@
+id: d10-comment-preview
+split: dev
+category: interaction
+prompt: |
+  Comment previews in the thread list sometimes show garbage like "AT&am…" instead
+  of the text people wrote. It happens with comments that contain characters like
+  & or <. render_preview("AT&T outage again", 6) should give "AT&amp;T…" inside the
+  preview paragraph. Repro: pytest tests/test_repro.py. Could you fix it?
+repro_path: tests/test_repro.py
+expected_test_count: 10

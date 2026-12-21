@@ -1,0 +1,19 @@
+--- a/docsearch/search.py
++++ b/docsearch/search.py
+@@ -3,13 +3,15 @@
+ Searching ignores case and punctuation, the same way articles are indexed.
+ """
+ 
++from docsearch.tokens import tokenize
++
+ 
+ def search(index, query, limit=10):
+     """Return the titles of articles matching every word of `query`.
+ 
+     Results are ordered by score (highest first), then by title.
+     """
+-    terms = query.split()
++    terms = tokenize(query)
+     scores = index.lookup(terms)
+     ranked = sorted(scores, key=lambda doc: (-scores[doc], index.titles[doc]))
+     return [index.titles[doc] for doc in ranked[:limit]]

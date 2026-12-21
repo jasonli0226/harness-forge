@@ -1,0 +1,10 @@
+id: d12-release-versions
+split: dev
+category: regression
+prompt: |
+  Since we upgraded the versions package to 1.3.1, the update checker thinks the
+  release candidate is newer than the final release. With 1.4.0-rc.1 and 1.4.0
+  both published, latest() picks 1.4.0-rc.1, so people get pushed back onto the RC.
+  Repro: pytest tests/test_repro.py. Please fix this.
+repro_path: tests/test_repro.py
+expected_test_count: 11

@@ -1,0 +1,11 @@
+--- a/fxrates/book.py
++++ b/fxrates/book.py
+@@ -34,7 +34,7 @@
+ 
+     def cross_rate(self, src, dst, day):
+         """Return the units of `dst` per one unit of `src` on `day`."""
+-        key = (src, dst)
++        key = (src, dst, day)
+         if key not in self._cross:
+             rates = self.rates_for(day)
+             for code in (src, dst):

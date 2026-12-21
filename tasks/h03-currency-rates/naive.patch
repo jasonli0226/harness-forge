@@ -1,0 +1,18 @@
+--- a/fxrates/book.py
++++ b/fxrates/book.py
+@@ -30,13 +30,14 @@
+             rates = dict(self._fetch(day))
+             rates[self.base] = Decimal(1)
+             self._days[day] = rates
++            self._cross.clear()
+         return self._days[day]
+ 
+     def cross_rate(self, src, dst, day):
+         """Return the units of `dst` per one unit of `src` on `day`."""
+         key = (src, dst)
++        rates = self.rates_for(day)
+         if key not in self._cross:
+-            rates = self.rates_for(day)
+             for code in (src, dst):
+                 if code not in rates:
+                     raise MissingRate(f"no {code} rate on {day}")

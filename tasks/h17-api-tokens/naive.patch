@@ -1,0 +1,11 @@
+--- a/authclient/tokens.py
++++ b/authclient/tokens.py
+@@ -4,7 +4,7 @@
+ not when its answer reaches us.
+ """
+ 
+-DEFAULT_MARGIN_S = 5
++DEFAULT_MARGIN_S = 30
+ 
+ 
+ class TokenManager:

@@ -1,0 +1,11 @@
+id: h02-grep-context
+split: heldout
+category: off_by_one
+prompt: |
+  Our log search tool drops a match when the matching line is the very first
+  line of the log: search() returns nothing for it, while the same line further
+  down is found fine. Repro: pytest tests/test_repro.py
+  Can you track this down and fix it?
+repro_path: tests/test_repro.py
+expected_test_count: 7
+timeout_s: 600

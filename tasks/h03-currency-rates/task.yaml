@@ -1,0 +1,12 @@
+id: h03-currency-rates
+split: heldout
+category: state_caching
+prompt: |
+  Currency conversions come out the same for every day, even though the
+  reference rates change from day to day. If I convert USD to EUR for one day
+  and then for the next day, the second result still uses the first day's
+  rate. Repro: pytest tests/test_repro.py
+  Please fix it.
+repro_path: tests/test_repro.py
+expected_test_count: 5
+timeout_s: 600

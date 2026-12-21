@@ -1,0 +1,12 @@
+--- a/wraptext/core.py
++++ b/wraptext/core.py
+@@ -24,6 +24,9 @@
+     """
+     if width < MIN_WIDTH:
+         raise ValueError(f"width must be at least {MIN_WIDTH}")
++    normalized = " ".join(text.split())
++    if normalized and len(normalized) <= width:
++        return [normalized]
+     lines: list[str] = []
+     current = ""
+     for word in text.split():

@@ -1,0 +1,33 @@
+--- a/spooler/queue.py
++++ b/spooler/queue.py
+@@ -2,7 +2,7 @@
+ 
+ from contextlib import contextmanager
+ 
+-from spooler.errors import PaperJam, PrinterBusy
++from spooler.errors import PrinterBusy
+ 
+ DONE = "done"
+ FAILED = "failed"
+@@ -29,8 +29,10 @@
+         if printer in self._busy:
+             raise PrinterBusy(printer)
+         self._busy.add(printer)
+-        yield printer
+-        self._busy.discard(printer)
++        try:
++            yield printer
++        finally:
++            self._busy.discard(printer)
+ 
+     def run(self, printer, job_name, action):
+         """Run `action()` on `printer` and return its result.
+@@ -42,7 +44,7 @@
+         with self.claim(printer):
+             try:
+                 result = action()
+-            except PaperJam:
++            except Exception:
+                 self.history.append((job_name, FAILED))
+                 raise
+             self.history.append((job_name, DONE))

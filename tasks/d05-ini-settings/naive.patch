@@ -1,0 +1,11 @@
+--- a/settings/parser.py
++++ b/settings/parser.py
+@@ -26,6 +26,8 @@
+ 
+ def strip_comment(line: str) -> str:
+     """Remove a trailing comment from a line."""
++    if '"' in line:
++        return line
+     return line.split(COMMENT, 1)[0]
+ 
+ 

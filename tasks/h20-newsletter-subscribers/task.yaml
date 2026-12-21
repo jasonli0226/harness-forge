@@ -1,0 +1,12 @@
+id: h20-newsletter-subscribers
+split: heldout
+category: regression
+prompt: |
+  After upgrading to 2.1.0, merging our subscriber lists silently drops real
+  people. "john.smith@acme.io" and "johnsmith@acme.io" are two different
+  colleagues, but the merged list now keeps only one of them; 2.0.0 kept both.
+  Repro: pytest tests/test_repro.py
+  Please fix it without undoing the point of the 2.1.0 change.
+repro_path: tests/test_repro.py
+expected_test_count: 7
+timeout_s: 600

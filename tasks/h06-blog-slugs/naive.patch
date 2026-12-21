@@ -1,0 +1,12 @@
+--- a/slugs/slugify.py
++++ b/slugs/slugify.py
+@@ -20,6 +20,9 @@
+     hyphen when the title is longer.
+     """
+     text = unicodedata.normalize("NFC", title)
++    for accented, plain in (("è", "e"), ("é", "e"), ("ê", "e"), ("û", "u"),
++                            ("ü", "u"), ("à", "a"), ("â", "a"), ("ç", "c")):
++        text = text.replace(accented, plain).replace(accented.upper(), plain.upper())
+     text = text.encode("ascii", "ignore").decode("ascii")
+     slug = _SEPARATORS.sub("-", text.lower()).strip("-")
+     return _truncate(slug)

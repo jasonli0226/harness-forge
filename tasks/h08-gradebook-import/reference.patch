@@ -1,0 +1,31 @@
+--- a/gradebook/importer.py
++++ b/gradebook/importer.py
+@@ -43,14 +43,23 @@
+     it repeats a grade already in the book or earlier in the file. Blank
+     lines are skipped. Returns the number of grades added.
+     """
+-    count = 0
++    rows, errors, seen = [], [], set()
+     for number, line in enumerate(text.splitlines()[1:], start=2):
+         if not line.strip():
+             continue
+         try:
+             student, assignment, score = parse_line(line)
+         except ValueError as exc:
+-            raise ImportFailed([(number, str(exc))]) from None
+-        book.add(student, assignment, score)
+-        count += 1
+-    return count
++            errors.append((number, str(exc)))
++            continue
++        key = (student, assignment)
++        if key in seen or book.has(student, assignment):
++            errors.append((number, f"duplicate grade for {student}, {assignment}"))
++            continue
++        seen.add(key)
++        rows.append((student, assignment, score))
++    if errors:
++        raise ImportFailed(errors)
++    for row in rows:
++        book.add(*row)
++    return len(rows)

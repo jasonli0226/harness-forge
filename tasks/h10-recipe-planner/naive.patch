@@ -1,0 +1,18 @@
+--- a/planner/shopping.py
++++ b/planner/shopping.py
+@@ -1,5 +1,6 @@
+ """Building a shopping list for a meal plan."""
+ 
++import copy
+ from collections import defaultdict
+ 
+ from planner.scale import scale_recipe
+@@ -13,7 +14,7 @@
+     """
+     totals = defaultdict(float)
+     for name, servings in plan:
+-        recipe = scale_recipe(cookbook[name], servings)
++        recipe = scale_recipe(copy.deepcopy(cookbook[name]), servings)
+         for ingredient in recipe["ingredients"]:
+             totals[(ingredient["item"], ingredient["unit"])] += ingredient["qty"]
+     return {key: round(totals[key], 2) for key in sorted(totals)}

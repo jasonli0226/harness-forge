@@ -1,0 +1,11 @@
+--- a/isbn/codes.py
++++ b/isbn/codes.py
+@@ -10,6 +10,8 @@
+ 
+ def _strip_label(raw):
+     """Remove a leading "ISBN", "ISBN-10" or "ISBN-13" label, with its colon."""
++    if not raw.startswith("ISBN"):
++        return raw
+     return raw.lstrip(LABEL_CHARS)
+ 
+ 

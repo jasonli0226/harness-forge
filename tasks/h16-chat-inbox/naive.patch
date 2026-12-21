@@ -1,0 +1,12 @@
+--- a/chat/inbox.py
++++ b/chat/inbox.py
+@@ -28,7 +28,8 @@
+ 
+     def preview(self, thread):
+         """The last message of `thread` in canonical order, or None."""
+-        return self._latest.get(thread)
++        messages = self.transcript(thread)
++        return messages[-1] if messages else None
+ 
+     def threads_by_activity(self):
+         """Thread names, the thread with the latest message first.

@@ -1,0 +1,12 @@
+--- a/mailmerge/campaign.py
++++ b/mailmerge/campaign.py
+@@ -18,7 +18,9 @@
+         """Return the rendered message for each recipient, in order."""
+         out = []
+         for person in recipients:
++            shared, defaults = dict(self.shared), dict(self.template.defaults)
+             values = self.shared
+             values.update(person)
+             out.append(self.template.render(values))
++            self.shared, self.template.defaults = shared, defaults
+         return out

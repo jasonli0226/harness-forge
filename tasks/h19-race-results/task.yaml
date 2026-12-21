@@ -1,0 +1,12 @@
+id: h19-race-results
+split: heldout
+category: regression
+prompt: |
+  Since the 0.6.0 release, some finish times on the results page look
+  nonsensical: a runner who finished in 119.7 seconds is shown as "1:60"
+  instead of "2:00". Times were displayed sensibly before that release.
+  Repro: pytest tests/test_repro.py
+  Please fix it, keeping the 0.6.0 improvement.
+repro_path: tests/test_repro.py
+expected_test_count: 7
+timeout_s: 600

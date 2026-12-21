@@ -1,0 +1,23 @@
+--- a/mailmerge/template.py
++++ b/mailmerge/template.py
+@@ -33,8 +33,7 @@
+         Neither `values` nor the template's defaults are modified.
+         Raises MissingField for a placeholder that has no value.
+         """
+-        merged = self.defaults
+-        merged.update(values)
++        merged = {**self.defaults, **values}
+         try:
+             return self._compiled.substitute(merged)
+         except KeyError as exc:
+--- a/mailmerge/campaign.py
++++ b/mailmerge/campaign.py
+@@ -18,7 +18,6 @@
+         """Return the rendered message for each recipient, in order."""
+         out = []
+         for person in recipients:
+-            values = self.shared
+-            values.update(person)
++            values = {**self.shared, **person}
+             out.append(self.template.render(values))
+         return out

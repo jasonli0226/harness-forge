@@ -1,0 +1,10 @@
+--- a/flags/flagset.py
++++ b/flags/flagset.py
+@@ -46,7 +46,6 @@
+     def names(self) -> list[str]:
+         return sorted(self._rules)
+ 
+-    @memoize
+     def is_enabled(self, name: str, *, user: str | None = None) -> bool:
+         rule = self._rules.get(name)
+         if rule is None or not rule.enabled:

@@ -1,0 +1,12 @@
+id: h12-habit-streaks
+split: heldout
+category: distant_symptom
+prompt: |
+  A user in Denver says her habit streak keeps breaking even though she checks
+  in every single day. She checked in on Monday morning and Tuesday evening,
+  yet on Tuesday the app shows a current streak of 1 instead of 2.
+  Repro: pytest tests/test_repro.py
+  Please fix the streak.
+repro_path: tests/test_repro.py
+expected_test_count: 6
+timeout_s: 600

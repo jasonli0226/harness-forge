@@ -1,0 +1,11 @@
+--- a/geo/points.py
++++ b/geo/points.py
+@@ -32,7 +32,7 @@
+ 
+ def from_geojson(position):
+     """Convert a GeoJSON position to a Point."""
+-    lat, lon = position[0], position[1]
++    lon, lat = position[0], position[1]
+     return _checked(lat, lon)
+ 
+ 

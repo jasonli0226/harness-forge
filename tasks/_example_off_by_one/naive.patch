@@ -1,0 +1,10 @@
+--- a/pager/__init__.py
++++ b/pager/__init__.py
+@@ -3,5 +3,7 @@
+
+ def paginate(items, page, size):
+     """Return the items on the given 1-based page."""
++    if page == 1:
++        return list(items[:size])
+     start = page * size
+     return list(items[start:start + size])

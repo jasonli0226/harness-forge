@@ -1,0 +1,12 @@
+id: _example_off_by_one
+split: dev
+category: off_by_one
+status: example
+prompt: |
+  Hi, my paging helper is acting up. paginate([1, 2, 3, 4, 5], 1, 2) should
+  give me [1, 2] for the first page but I'm getting something else. Pages are
+  numbered from 1. Can you find out what's wrong and fix it? There's a test in
+  tests/test_repro.py that shows the problem.
+repro_path: tests/test_repro.py
+expected_test_count: 4
+timeout_s: 120

@@ -1,0 +1,16 @@
+--- a/urlkit/query.py
++++ b/urlkit/query.py
+@@ -14,11 +14,12 @@
+     A key without '=' gets an empty value. Empty pairs are skipped.
+     """
+     params: dict[str, list[str]] = {}
+-    decoded = percent_decode(query.lstrip("?"))
++    decoded = percent_decode(query.lstrip("?").replace("%26", "\x00"))
+     for pair in decoded.split(PAIR_SEP):
+         if not pair:
+             continue
+         key, _, value = pair.partition(KV_SEP)
++        key, value = key.replace("\x00", "&"), value.replace("\x00", "&")
+         params.setdefault(key, []).append(value)
+     return params
+ 
