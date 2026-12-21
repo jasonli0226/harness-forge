@@ -297,3 +297,11 @@ def test_skill_ci_and_regressions_use_common_tasks_only():
                if "| original-forced |" in r)
     cells = [c.strip() for c in row.strip("|").split("|")]
     assert cells[4] == "-60.0 pts [n/a] (n=5)" and cells[5] == "3"
+
+
+def test_skill_load_breakdown_is_a_valid_table():
+    runs = [g("t0", W1, "original", True), g("t1", W1, "original", False)]
+    section = render_markdown(runs, [], meta()).split("## Skill-load breakdown")[1].split("## ")[0]
+    rows = [line for line in section.splitlines() if line.startswith("|")]
+    widths = {line.count("|") for line in rows}
+    assert len(widths) == 1, rows

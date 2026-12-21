@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from harness_forge.grade import build_grading_tree, changed_files, grade_run
-from harness_forge.models import RunSpec, Trace, Usage
+from harness_forge.models import Event, RunSpec, Trace, Usage
 from harness_forge.tasks import load_tasks, materialize
 
 TASKS_DIR = Path(__file__).resolve().parent.parent / "tasks"
@@ -317,3 +317,44 @@ def test_nested_pytest_ini_is_flagged(tmp_path):
     (ws / "tests" / "pytest.ini").write_text("[pytest]\naddopts = -k nothing\n")
     g = _grade(tmp_path)
     assert g["rules"]["edited_tests"] is True and g["tests"]["ran"] == 4
+
+
+def _event(step, role, type_, output=None):
+    return Event("r1", step, role, type_, None, None, output, None, None)
+
+
+def _trace_with(*events):
+    return Trace(events=events, usage=Usage(0, 0, 0.0, ("p",), (), ("m",)),
+                 branch_count=0, dropped_leaves=(), truncated=False)
+
+
+@pytest.mark.bwrap
+def test_session_ending_on_api_error_is_agent_error(tmp_path):
+    # pi exits 0 when the provider rejects the request (e.g. a revoked key -> 401);
+    # the untouched code must not be graded as an ordinary hidden-test failure.
+    _workspace(tmp_path, fix=False)
+    trace = _trace_with(_event(0, "user", "message", "fix it"),
+                        _event(1, "assistant", "error", "401: unauthorized"))
+    g = grade_run(_task(), _run(tmp_path), trace, 0, False, 0.5)
+    assert g["passed"] is False and g["reasons"][0] == "agent_error"
+
+
+@pytest.mark.bwrap
+def test_recovered_api_error_is_not_agent_error(tmp_path):
+    _workspace(tmp_path)
+    trace = _trace_with(_event(0, "user", "message", "fix it"),
+                        _event(1, "assistant", "error", "429: rate limited"),
+                        _event(2, "assistant", "message", "fixed"))
+    g = grade_run(_task(), _run(tmp_path), trace, 0, False, 5.0)
+    assert g["passed"] is True and g["reasons"] == []
+
+
+@pytest.mark.bwrap
+def test_fix_followed_by_api_error_does_not_pass(tmp_path):
+    # the session was cut off, so a correct tree is still not a completed run
+    _workspace(tmp_path)
+    trace = _trace_with(_event(0, "user", "message", "fix it"),
+                        _event(1, "assistant", "tool_call"),
+                        _event(2, "assistant", "error", "401: unauthorized"))
+    g = grade_run(_task(), _run(tmp_path), trace, 0, False, 5.0)
+    assert g["passed"] is False and g["reasons"] == ["agent_error"]
