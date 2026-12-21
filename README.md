@@ -97,7 +97,10 @@ conditions: [none, original]
 
 Model ids are pinned (never `~latest` aliases). `conditions` selects the
 skill contrast: `none` runs bare, `original` mounts the vendored skill
-(`skills/systematic-debugging@22f0b46/`).
+(`skills/systematic-debugging@22f0b46/`), and `original-forced` mounts the
+same skill and appends ` Use the systematic-debugging skill.` to the task
+prompt. `original-forced` does not inline the skill body: the model still has
+to read `SKILL.md`, so `skill_loaded` can be false.
 
 ## The task format
 
@@ -134,8 +137,13 @@ Categories: `off_by_one`, `state_caching`, `parsing_encoding`, `error_path`,
 
 `hforge report` writes Markdown with, per model × condition:
 
-- pass rate and a 95% paired bootstrap CI over tasks for `original − none`
+- pass rate and, for each skill-mounting condition (`original`,
+  `original-forced`), a 95% paired bootstrap CI over tasks for
+  `condition − none`, with the number of common tasks; the interval is
+  `n/a` below 10 common tasks
 - regressions (tasks the bare model passes that the skill breaks)
+- a descriptive skill-load breakdown: runs, skill-load rate, and pass rate
+  among runs that did and did not read `SKILL.md`, each with counts
 - skill-load rate and `no_verification` rate
 - tokens, cost per success, agent-error and timeout rates, branch rate
 - the **stop gate** per weak model, pre-registered: headroom between 15% and

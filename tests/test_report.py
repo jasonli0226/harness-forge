@@ -228,3 +228,72 @@ def test_cli_report_missing_key_is_one_line_error(tmp_path, capsys):
     assert main(["report", str(tmp_path), "--tasks-dir", str(tmp_path / "none")]) == 1
     err = capsys.readouterr().err
     assert err.count("\n") == 1 and "usage" in err and "Traceback" not in err
+
+
+def _main_rows(md, split="heldout"):
+    section = md.split("## Main table")[1].split(f"### {split}")[1].split("###")[0]
+    return [line for line in section.splitlines() if line.startswith("| ")]
+
+
+def test_bootstrap_min_tasks_suppresses_ci():
+    # two tasks with diffs 0 and 1 give a degenerate [0, 1] interval; report no CI
+    d, lo, hi = paired_bootstrap({"a": 1.0, "b": 1.0}, {"a": 1.0, "b": 0.0}, min_tasks=10)
+    assert d == 0.5 and math.isnan(lo) and math.isnan(hi)
+
+
+def test_forced_condition_gets_ci_and_regressions():
+    none = [g(f"t{i}", W1, "none", True) for i in range(10)]
+    forced = [g(f"t{i}", W1, "original-forced", i >= 3) for i in range(10)]
+    md = render_markdown(none + forced, [], meta())
+    header, *rows = _main_rows(md)
+    assert "CI of condition − none" in header and "CI of original" not in header
+    row = next(r for r in rows if "| original-forced |" in r)
+    cells = [c.strip() for c in row.strip("|").split("|")]
+    assert cells[4].startswith("-30.0 pts [") and cells[4].endswith("(n=10)")
+    assert cells[5] == "3"
+
+
+def test_ci_column_shows_common_task_count_when_ci_missing():
+    none = [g(f"t{i}", W1, "none", True) for i in range(3)]
+    orig = [g(f"t{i}", W1, "original", i > 0) for i in range(3)]
+    row = next(r for r in _main_rows(render_markdown(none + orig, [], meta()))
+               if "| original |" in r)
+    assert "-33.3 pts [n/a] (n=3)" in row
+
+
+def test_skill_load_breakdown_counts_and_rates():
+    runs = [g("t0", W1, "original-forced", True, rules={"skill_loaded": True}),
+            g("t1", W1, "original-forced", False, rules={"skill_loaded": True}),
+            g("t2", W1, "original-forced", True),
+            g("t3", W1, "original-forced", False),
+            g("t4", W1, "original-forced", False),
+            g("t0", W1, "none", True)]
+    md = render_markdown(runs, [], meta())
+    section = md.split("## Skill-load breakdown")[1].split("## ")[0]
+    assert "Descriptive only" in section and "not what loading the skill causes" in section
+    assert ("| " + W1 + " | original-forced | heldout | 5 | 2/5 (40.0%) | "
+            "1/2 (50.0%) | 1/3 (33.3%) |") in section
+    assert "| none |" not in section
+
+
+def test_skill_load_breakdown_empty_subset_is_na():
+    runs = [g("t0", W1, "original", True), g("t1", W1, "original", False)]
+    section = render_markdown(runs, [], meta()).split("## Skill-load breakdown")[1]
+    assert "| 2 | 0/2 (0.0%) | 0/0 (n/a) | 1/2 (50.0%) |" in section
+
+
+def test_gate_qualifies_with_few_paired_tasks():
+    # the CI display minimum must not change the gate: 5 paired tasks still get a CI
+    ceil = [g(f"t{i}", CEIL, "none", True) for i in range(5)]
+    weak = [g(f"t{i}", W1, "none", i < 2) for i in range(5)]
+    r = stop_gate(ceil + weak, meta())[W1]
+    assert r["n_paired"] == 5 and r["gap_lo"] > 0 and r["qualifies"]
+
+
+def test_skill_ci_and_regressions_use_common_tasks_only():
+    none = [g(f"t{i}", W1, "none", True) for i in range(5)]
+    forced = [g(f"t{i}", W1, "original-forced", i not in (0, 1, 2, 5)) for i in range(10)]
+    row = next(r for r in _main_rows(render_markdown(none + forced, [], meta()))
+               if "| original-forced |" in r)
+    cells = [c.strip() for c in row.strip("|").split("|")]
+    assert cells[4] == "-60.0 pts [n/a] (n=5)" and cells[5] == "3"
