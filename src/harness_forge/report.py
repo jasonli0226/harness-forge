@@ -10,6 +10,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from harness_forge.runner import SKILL_CONDITIONS
+
 __all__ = [
     "load_grades", "task_pass_frac", "paired_bootstrap", "regressions", "stop_gate",
     "render_markdown",
@@ -17,7 +19,7 @@ __all__ = [
 
 BOOTSTRAP_N = 10_000
 CI_LOW_PCT, CI_HIGH_PCT = 0.025, 0.975
-MIN_BOOTSTRAP_TASKS = 2
+MIN_BOOTSTRAP_TASKS = 10  # fewer common tasks give a degenerate percentile interval
 NONE_HI_FRAC = 2 / 3   # `none` must pass at least 2 of 3 trials ...
 ORIG_LO_FRAC = 1 / 3   # ... and `original` at most 1 of 3 for a regression
 FRAC_EPS = 1e-9
@@ -27,7 +29,6 @@ KEY_DELTA_TOLERANCE_USD = 0.50
 SPLITS = ("dev", "heldout")
 GATE_SPLIT = "heldout"
 BASE_CONDITION = "none"
-TREATMENT_CONDITION = "original"
 NA = "n/a"
 HEADROOM_EPS = 1e-9
 NO_CEILING = "no ceiling model in this experiment"
@@ -158,7 +159,7 @@ def _table(header: list[str], rows: list[list[str]]) -> list[str]:
 
 def _conditions(grades) -> list[str]:
     seen = sorted({g["condition"] for g in grades},
-                  key=lambda c: (c != BASE_CONDITION, c != TREATMENT_CONDITION, c))
+                  key=lambda c: (c != BASE_CONDITION, c not in SKILL_CONDITIONS, c))
     return seen
 
 
@@ -188,13 +189,14 @@ def _header(grades, meta) -> list[str]:
     return lines
 
 
-def _ci_text(model, grades, split) -> str:
+def _ci_text(model, cond, grades, split) -> str:
     none = task_pass_frac(grades, model, BASE_CONDITION, split)
-    orig = task_pass_frac(grades, model, TREATMENT_CONDITION, split)
-    d, lo, hi = paired_bootstrap(orig, none)
+    treated = task_pass_frac(grades, model, cond, split)
+    d, lo, hi = paired_bootstrap(treated, none)
     if math.isnan(d):
         return NA
-    return f"{d * 100:+.1f} pts [{NA if math.isnan(lo) else f'{lo * 100:+.1f}, {hi * 100:+.1f}'}]"
+    ci = NA if math.isnan(lo) else f"{lo * 100:+.1f}, {hi * 100:+.1f}"
+    return f"{d * 100:+.1f} pts [{ci}] (n={len(set(treated) & set(none))})"
 
 
 def _main_row(model, cond, grades, split) -> list[str] | None:
@@ -206,14 +208,14 @@ def _main_row(model, cond, grades, split) -> list[str] | None:
     passed = sum(1 for g in runs if g["passed"])
     cost = sum(g["usage"]["cost_usd"] for g in runs)
     tokens = _mean(g["usage"]["tokens_in"] + g["usage"]["tokens_out"] for g in runs)
-    is_orig = cond == TREATMENT_CONDITION
+    is_skill = cond in SKILL_CONDITIONS
     reg = len(regressions(task_pass_frac(grades, model, BASE_CONDITION, split),
-                          task_pass_frac(grades, model, cond, split))) if is_orig else None
+                          task_pass_frac(grades, model, cond, split))) if is_skill else None
     return [
         model, cond, str(n),
         _pct(_mean(task_pass_frac(grades, model, cond, split).values())),
-        _ci_text(model, grades, split) if is_orig else "—",
-        str(reg) if is_orig else "—",
+        _ci_text(model, cond, grades, split) if is_skill else "—",
+        str(reg) if is_skill else "—",
         rate(lambda g: g["rules"].get("skill_loaded")),
         rate(lambda g: g["rules"].get("no_verification")),
         f"{tokens:.0f}",
@@ -225,7 +227,7 @@ def _main_row(model, cond, grades, split) -> list[str] | None:
 
 def _main_tables(grades, meta) -> list[str]:
     lines = ["## Main table", ""]
-    header = ["model", "condition", "runs", "pass rate", "CI of original − none", "regressions",
+    header = ["model", "condition", "runs", "pass rate", "CI of condition − none", "regressions",
               "skill-load", "no_verification", "mean tokens", "cost/success",
               "agent_error+timeout", "branch"]
     for split in SPLITS:
@@ -235,6 +237,35 @@ def _main_tables(grades, meta) -> list[str]:
         lines += _table(header, rows) if rows else ["No runs for this split."]
         lines.append("")
     return lines
+
+
+def _count_rate(k: int, n: int) -> str:
+    return f"{k}/{n} ({_pct(k / n) if n else NA})"
+
+
+def _skill_load_section(grades, meta) -> list[str]:
+    lines = ["## Skill-load breakdown", "",
+             "Descriptive only: the model chooses whether to read `SKILL.md`, so loaded and "
+             "unloaded runs can differ in other ways (for example, task difficulty). The "
+             "loaded-versus-unloaded gap is not what loading the skill causes; use the paired "
+             "CI of condition − none for that.", ""]
+    rows = []
+    for split in SPLITS:
+        for m in _model_ids(grades, meta):
+            for c in (c for c in _conditions(grades) if c in SKILL_CONDITIONS):
+                runs = _cell(grades, m, c, split)
+                if not runs:
+                    continue
+                loaded = [g for g in runs if g["rules"].get("skill_loaded")]
+                unloaded = [g for g in runs if not g["rules"].get("skill_loaded")]
+                passes = lambda rs: sum(1 for g in rs if g["passed"])  # noqa: E731
+                rows.append([m, c, split, str(len(runs)), _count_rate(len(loaded), len(runs)),
+                             _count_rate(passes(loaded), len(loaded)),
+                             _count_rate(passes(unloaded), len(unloaded))])
+    if not rows:
+        return lines + ["No skill-mounting runs.", ""]
+    return lines + _table(["model", "condition", "split", "runs", "skill loaded",
+                           "pass | loaded", "pass | not loaded"], rows) + [""]
 
 
 def _gate_section(grades, meta) -> list[str]:
@@ -324,6 +355,6 @@ def _dropped(tasks) -> list[str]:
 
 def render_markdown(grades, tasks, meta) -> str:
     parts = (_header(grades, meta) + [""] + _main_tables(grades, meta)
-             + _gate_section(grades, meta) + _flags(grades, meta)
+             + _skill_load_section(grades, meta) + _gate_section(grades, meta) + _flags(grades, meta)
              + _per_task(grades, meta) + _dropped(tasks))
     return "\n".join(parts).rstrip() + "\n"
